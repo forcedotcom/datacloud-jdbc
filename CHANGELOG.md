@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.0](https://github.com/forcedotcom/datacloud-jdbc/compare/v1.2.0...v1.3.0) (2026-11-30)
+
+
+### Features
+
+* advertise connection properties via Driver.getPropertyInfo ([#216](https://github.com/forcedotcom/datacloud-jdbc/issues/216)) ([5effa89](https://github.com/forcedotcom/datacloud-jdbc/commit/5effa89c98723ba479d545bf7441fcc5e6a54e21))
+
+
+### Bug Fixes
+
+* **jdbc-core:** preserve historical DATE values and BC era  ([#218](https://github.com/forcedotcom/datacloud-jdbc/issues/218)) ([567977c](https://github.com/forcedotcom/datacloud-jdbc/commit/567977cb713cafebabecb56c94e645b8fef0628f))
+
 ## [1.2.0](https://github.com/forcedotcom/datacloud-jdbc/compare/v1.1.1...v1.2.0) (2026-10-27)
 
 
