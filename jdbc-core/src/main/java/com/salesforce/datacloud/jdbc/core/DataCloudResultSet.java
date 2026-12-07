@@ -454,7 +454,10 @@ public class DataCloudResultSet implements ReadOnlyResultSet, ForwardOnlyResultS
     }
 
     public Struct getStruct(int columnIndex) throws SQLException {
-        throw new SQLFeatureNotSupportedException("getStruct is not supported");
+        val accessor = getAccessor(columnIndex);
+        val result = accessor.getStruct();
+        updateWasNull(accessor);
+        return result;
     }
 
     @Override

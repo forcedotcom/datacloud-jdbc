@@ -244,7 +244,12 @@ class DataCloudNamedParameterStatementTest extends InterceptedHyperTestBase {
     @Test
     void rejectsNullTypesWithoutParameterEncodingSupport() {
         int[] unsupportedTypes = {
-            Types.BINARY, Types.VARBINARY, Types.LONGVARBINARY, Types.TIME_WITH_TIMEZONE, Types.ARRAY
+            Types.BINARY,
+            Types.VARBINARY,
+            Types.LONGVARBINARY,
+            Types.TIME_WITH_TIMEZONE,
+            Types.ARRAY,
+            Types.STRUCT
         };
 
         for (int unsupportedType : unsupportedTypes) {

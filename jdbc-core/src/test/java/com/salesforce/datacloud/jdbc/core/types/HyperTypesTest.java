@@ -11,9 +11,11 @@ import java.math.BigDecimal;
 import java.sql.Array;
 import java.sql.Date;
 import java.sql.JDBCType;
+import java.sql.Struct;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.util.Collections;
 import org.junit.jupiter.api.Test;
 
 class HyperTypesTest {
@@ -41,6 +43,8 @@ class HyperTypesTest {
         assertThat(HyperTypes.toJdbcType(HyperType.timestampTz(true))).isEqualTo(JDBCType.TIMESTAMP_WITH_TIMEZONE);
         assertThat(HyperTypes.toJdbcType(HyperType.array(HyperType.int32(true), true)))
                 .isEqualTo(JDBCType.ARRAY);
+        assertThat(HyperTypes.toJdbcType(HyperType.row(Collections.emptyList(), true)))
+                .isEqualTo(JDBCType.STRUCT);
         assertThat(HyperTypes.toJdbcType(HyperType.nullType())).isEqualTo(JDBCType.NULL);
         assertThat(HyperTypes.toJdbcType(HyperType.interval(true))).isEqualTo(JDBCType.OTHER);
         assertThat(HyperTypes.toJdbcType(HyperType.json(true))).isEqualTo(JDBCType.OTHER);
@@ -63,6 +67,10 @@ class HyperTypesTest {
         assertThat(HyperTypes.toJdbcTypeName(HyperType.timestampTz(true))).isEqualTo("TIMESTAMP_WITH_TIMEZONE");
         assertThat(HyperTypes.toJdbcTypeName(HyperType.interval(true))).isEqualTo("INTERVAL");
         assertThat(HyperTypes.toJdbcTypeName(HyperType.json(true))).isEqualTo("JSON");
+        assertThat(HyperTypes.toJdbcTypeName(HyperType.row(Collections.emptyList(), true)))
+                .isEqualTo("ROW");
+        assertThat(HyperTypes.toJdbcTypeCode(HyperType.row(Collections.emptyList(), true)))
+                .isEqualTo(Types.STRUCT);
     }
 
     @Test
@@ -86,6 +94,8 @@ class HyperTypesTest {
         assertThat(HyperTypes.toJavaClass(HyperType.timestampTz(true))).isEqualTo(Timestamp.class);
         assertThat(HyperTypes.toJavaClass(HyperType.array(HyperType.int32(true), true)))
                 .isEqualTo(Array.class);
+        assertThat(HyperTypes.toJavaClass(HyperType.row(Collections.emptyList(), true)))
+                .isEqualTo(Struct.class);
         assertThat(HyperTypes.toJavaClass(HyperType.nullType())).isEqualTo(Object.class);
         assertThat(HyperTypes.toJavaClass(HyperType.interval(true))).isEqualTo(String.class);
         assertThat(HyperTypes.toJavaClass(HyperType.json(true))).isEqualTo(String.class);

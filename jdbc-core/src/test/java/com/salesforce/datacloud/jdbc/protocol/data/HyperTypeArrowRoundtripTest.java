@@ -7,6 +7,7 @@ package com.salesforce.datacloud.jdbc.protocol.data;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.stream.Stream;
 import org.apache.arrow.vector.types.pojo.ArrowType;
@@ -59,6 +60,28 @@ class HyperTypeArrowRoundtripTest {
                 Arguments.of(HyperType.timestampTz(true)),
                 Arguments.of(HyperType.array(HyperType.int32(true), false)),
                 Arguments.of(HyperType.array(HyperType.varcharUnlimited(true), true)),
+                Arguments.of(HyperType.row(
+                        Arrays.asList(
+                                new HyperType.Field("f1", HyperType.int32(false)),
+                                new HyperType.Field("f2", HyperType.varcharUnlimited(false))),
+                        false)),
+                Arguments.of(HyperType.row(
+                        Collections.singletonList(new HyperType.Field(
+                                "inner",
+                                HyperType.row(
+                                        Collections.singletonList(
+                                                new HyperType.Field("n", HyperType.int32(true))),
+                                        true))),
+                        true)),
+                Arguments.of(HyperType.array(
+                        HyperType.row(
+                                Collections.singletonList(new HyperType.Field("b", HyperType.int32(true))), true),
+                        true)),
+                Arguments.of(HyperType.row(
+                        Collections.singletonList(
+                                new HyperType.Field("items", HyperType.array(HyperType.int32(true), true))),
+                        true)),
+                Arguments.of(HyperType.row(Collections.emptyList(), true)),
                 Arguments.of(HyperType.oid(true)),
                 Arguments.of(HyperType.oid(false)));
     }
@@ -69,10 +92,10 @@ class HyperTypeArrowRoundtripTest {
         // Forward via the full toField helper so any field-level metadata (hyper:type,
         // hyper:max_string_length) travels alongside the ArrowType.
         Field field;
-        if (original.getKind() == HyperTypeKind.ARRAY) {
-            // Arrow list Fields need a child field whose type matches the list element.
-            Field child = new Field("", HyperTypeToArrow.toFieldType(original.getElement()), Collections.emptyList());
-            field = new Field("col", HyperTypeToArrow.toFieldType(original), Collections.singletonList(child));
+        if (original.getKind() == HyperTypeKind.ROW || original.getKind() == HyperTypeKind.ARRAY) {
+            // toField attaches list and struct children. A hand-built field with no children
+            // drops a ROW element.
+            field = HyperTypeToArrow.toField("col", original);
         } else {
             field = new Field("col", HyperTypeToArrow.toFieldType(original), null);
         }
