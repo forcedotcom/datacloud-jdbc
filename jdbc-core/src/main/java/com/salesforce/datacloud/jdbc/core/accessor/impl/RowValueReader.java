@@ -9,18 +9,18 @@ import com.salesforce.datacloud.jdbc.core.accessor.QueryJDBCAccessorFactory;
 import java.sql.SQLException;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import org.apache.arrow.vector.FieldVector;
 import org.apache.arrow.vector.complex.StructVector;
 import org.apache.arrow.vector.types.Types;
 
 /**
- * Copies one Arrow cell into a JDBC value.
+ * Copies one Arrow struct into a {@link DataCloudStruct}.
  *
  * <p>Struct cells are not read with {@link StructVector#getObject(int)}. That method drops null
  * children, and with {@code arrow.enable_null_check_for_get=false} a null utf8 child comes back as
- * stale {@code Text}. Each child is read through {@link QueryJDBCAccessorFactory} after
- * {@link FieldVector#isNull(int)}.
+ * stale {@code Text}. Child accessors are built once per vector and reused across rows.
  */
 final class RowValueReader {
 
@@ -28,34 +28,57 @@ final class RowValueReader {
         throw new UnsupportedOperationException("This is a utility class and cannot be instantiated");
     }
 
-    /** Read a non-null struct at {@code index}. The caller has already tested the struct validity bit. */
-    static DataCloudStruct readStruct(StructVector vector, int index, ZoneId sessionZone) throws SQLException {
-        List<FieldVector> children = vector.getChildrenFromFields();
-        List<String> names = new ArrayList<>(children.size());
-        Object[] values = new Object[children.size()];
-        for (int i = 0; i < children.size(); i++) {
-            FieldVector child = children.get(i);
-            names.add(child.getName() == null ? "" : child.getName());
-            values[i] = readChild(child, index, sessionZone);
-        }
-        return new DataCloudStruct(names, values);
+    /** One accessor set for a struct vector. Safe for sequential reads of that vector. */
+    static Binding bind(StructVector vector, ZoneId sessionZone) throws SQLException {
+        return new Binding(vector, sessionZone);
     }
 
-    private static Object readChild(FieldVector vector, int index, ZoneId sessionZone) throws SQLException {
-        if (vector.isNull(index)) {
-            return null;
+    static final class Binding {
+        private final List<String> names;
+        private final Cell[] cells;
+        private int row;
+
+        private Binding(StructVector vector, ZoneId sessionZone) throws SQLException {
+            List<FieldVector> children = vector.getChildrenFromFields();
+            List<String> childNames = new ArrayList<>(children.size());
+            Cell[] childCells = new Cell[children.size()];
+            for (int i = 0; i < children.size(); i++) {
+                FieldVector child = children.get(i);
+                childNames.add(child.getName() == null ? "" : child.getName());
+                childCells[i] = cellFor(child, sessionZone);
+            }
+            this.names = Collections.unmodifiableList(childNames);
+            this.cells = childCells;
         }
-        Types.MinorType minorType = Types.getMinorTypeForArrowType(vector.getField().getType());
-        if (minorType == Types.MinorType.STRUCT) {
-            return readStruct((StructVector) vector, index, sessionZone);
+
+        /** Read a non-null struct. The caller has already tested the struct validity bit. */
+        DataCloudStruct read(int index) throws SQLException {
+            this.row = index;
+            Object[] values = new Object[cells.length];
+            for (int i = 0; i < cells.length; i++) {
+                values[i] = cells[i].read();
+            }
+            return new DataCloudStruct(names, values);
         }
-        final int row = index;
-        QueryJDBCAccessor accessor = QueryJDBCAccessorFactory.createAccessor(vector, () -> row, sessionZone);
-        if (minorType == Types.MinorType.LIST || minorType == Types.MinorType.LARGELIST) {
-            // getObject() on a list accessor returns Arrow's List, which calls StructVector.getObject
-            // for a struct element. getArray() copies through DataCloudArray.
-            return accessor.getArray();
+
+        private Cell cellFor(FieldVector child, ZoneId sessionZone) throws SQLException {
+            Types.MinorType minorType = Types.getMinorTypeForArrowType(child.getField().getType());
+            if (minorType == Types.MinorType.STRUCT) {
+                Binding nested = new Binding((StructVector) child, sessionZone);
+                return () -> child.isNull(row) ? null : nested.read(row);
+            }
+            QueryJDBCAccessor accessor =
+                    QueryJDBCAccessorFactory.createAccessor(child, () -> row, sessionZone);
+            if (minorType == Types.MinorType.LIST || minorType == Types.MinorType.LARGELIST) {
+                // getObject() on a list returns Arrow's List and then StructVector.getObject.
+                return () -> child.isNull(row) ? null : accessor.getArray();
+            }
+            return () -> child.isNull(row) ? null : accessor.getObject();
         }
-        return accessor.getObject();
+    }
+
+    @FunctionalInterface
+    private interface Cell {
+        Object read() throws SQLException;
     }
 }

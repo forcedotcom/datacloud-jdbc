@@ -14,6 +14,7 @@ import com.salesforce.datacloud.jdbc.util.RootAllocatorTestExtension;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.sql.Array;
 import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Struct;
 import java.sql.Types;
@@ -75,12 +76,19 @@ class DataCloudStructResultSetTest {
                     .containsExactly(1, "a");
             assertThatThrownBy(() -> value.getAttributes(Collections.singletonMap("ROW", String.class)))
                     .isInstanceOf(SQLFeatureNotSupportedException.class);
+            assertThat(((DataCloudStruct) rs.getObject(1, Collections.emptyMap())).getAttributes())
+                    .containsExactly(1, "a");
+            assertThat(((DataCloudStruct) rs.getObject(1, Collections.singletonMap("OTHER", String.class)))
+                            .getAttributes())
+                    .containsExactly(1, "a");
+            assertThatThrownBy(() -> rs.getObject(1, Collections.singletonMap("ROW", String.class)))
+                    .isInstanceOf(SQLFeatureNotSupportedException.class);
             assertThatThrownBy(() -> rs.getString(1)).isInstanceOf(SQLFeatureNotSupportedException.class);
             assertThatThrownBy(() -> rs.getInt(1)).isInstanceOf(SQLFeatureNotSupportedException.class);
 
-            Object[] attributes = value.getAttributes();
             rs.close();
-            assertThat(attributes).containsExactly(1, "a");
+            assertThat(value.getAttributeNames()).containsExactly("f1", "f2");
+            assertThat(value.getAttributes()).containsExactly(1, "a");
         }
     }
 
@@ -121,12 +129,21 @@ class DataCloudStructResultSetTest {
         inner.allocateNew();
         outer.allocateNew();
         n.setSafe(0, 5);
-        inner.setIndexDefined(0);
+        inner.setNull(0);
         outer.setIndexDefined(0);
-        finish(inner, n);
-        finish(outer);
+        n.setSafe(1, 5);
+        inner.setIndexDefined(1);
+        outer.setIndexDefined(1);
+        n.setValueCount(2);
+        inner.setValueCount(2);
+        outer.setValueCount(2);
 
         try (DataCloudResultSet rs = open(outer)) {
+            assertThat(rs.next()).isTrue();
+            DataCloudStruct nullField = (DataCloudStruct) rs.getObject(1);
+            assertThat(rs.wasNull()).isFalse();
+            assertThat(nullField.getAttributes()[0]).isNull();
+
             assertThat(rs.next()).isTrue();
             DataCloudStruct value = (DataCloudStruct) rs.getObject(1);
             assertThat(value.getAttributes()[0]).isInstanceOf(DataCloudStruct.class);
@@ -156,11 +173,45 @@ class DataCloudStructResultSetTest {
 
         try (DataCloudResultSet rs = open(list)) {
             assertThat(rs.next()).isTrue();
-            assertThat(rs.getObject(1)).isInstanceOf(DataCloudArray.class);
-            Object[] elements = (Object[]) ((DataCloudArray) rs.getObject(1)).getArray();
+            assertThat(rs.getObject(1, Array.class)).isInstanceOf(DataCloudArray.class);
+            assertThat(rs.getObject(1, Object.class)).isInstanceOf(DataCloudArray.class);
+            Object[] elements = (Object[]) ((DataCloudArray) rs.getObject(1, Array.class)).getArray();
             assertThat(elements[0]).isInstanceOf(DataCloudStruct.class);
             assertThat(((DataCloudStruct) elements[0]).getAttributes()).containsExactly(7);
             assertThat(elements[1]).isNull();
+        }
+    }
+
+    @Test
+    void arrayOfArrayOfStructCopiesInnerRow() throws Exception {
+        ListVector outer = ListVector.empty("items", ext.getRootAllocator());
+        ListVector inner = (ListVector)
+                outer.addOrGetVector(new FieldType(true, new ArrowType.List(), null)).getVector();
+        StructVector data = (StructVector)
+                inner.addOrGetVector(new FieldType(true, new ArrowType.Struct(), null)).getVector();
+        IntVector b = intChild(data, "b", true);
+        b.allocateNew();
+        data.allocateNew();
+        inner.allocateNew();
+        outer.allocateNew();
+        outer.startNewValue(0);
+        inner.startNewValue(0);
+        b.setSafe(0, 9);
+        data.setIndexDefined(0);
+        inner.endValue(0, 1);
+        outer.endValue(0, 1);
+        b.setValueCount(1);
+        data.setValueCount(1);
+        inner.setValueCount(1);
+        outer.setValueCount(1);
+
+        try (DataCloudResultSet rs = open(outer)) {
+            assertThat(rs.next()).isTrue();
+            Object[] outerElements = (Object[]) ((DataCloudArray) rs.getObject(1)).getArray();
+            assertThat(outerElements[0]).isInstanceOf(DataCloudArray.class);
+            Object[] innerElements = (Object[]) ((DataCloudArray) outerElements[0]).getArray();
+            assertThat(innerElements[0]).isInstanceOf(DataCloudStruct.class);
+            assertThat(((DataCloudStruct) innerElements[0]).getAttributes()).containsExactly(9);
         }
     }
 

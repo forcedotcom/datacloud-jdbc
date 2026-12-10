@@ -18,12 +18,13 @@ import org.apache.arrow.vector.complex.StructVector;
 public class StructVectorAccessor extends QueryJDBCAccessor {
 
     private final StructVector vector;
-    private final ZoneId sessionZone;
+    private final RowValueReader.Binding binding;
 
-    public StructVectorAccessor(StructVector vector, IntSupplier currentRowSupplier, ZoneId sessionZone) {
+    public StructVectorAccessor(StructVector vector, IntSupplier currentRowSupplier, ZoneId sessionZone)
+            throws SQLException {
         super(currentRowSupplier);
         this.vector = vector;
-        this.sessionZone = sessionZone;
+        this.binding = RowValueReader.bind(vector, sessionZone);
     }
 
     @Override
@@ -57,6 +58,6 @@ public class StructVectorAccessor extends QueryJDBCAccessor {
         if (this.wasNull) {
             return null;
         }
-        return RowValueReader.readStruct(vector, row, sessionZone);
+        return binding.read(row);
     }
 }
