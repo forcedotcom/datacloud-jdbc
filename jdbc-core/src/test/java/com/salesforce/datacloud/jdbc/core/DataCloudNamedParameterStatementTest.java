@@ -154,8 +154,8 @@ class DataCloudNamedParameterStatementTest extends InterceptedHyperTestBase {
         try (DataCloudNamedParameterStatement statement = getInterceptedClientConnection()
                 .prepareNamedParameterStatement(
                         "SELECT :bool_value AS bool_value, :byte_value AS byte_value, :short_value AS short_value,"
-                            + " :long_value AS long_value, :float_value AS float_value, :double_value AS double_value,"
-                            + " :date_value AS date_value, :time_value AS time_value")) {
+                                + " :long_value AS long_value, :float_value AS float_value, :double_value AS double_value,"
+                                + " :date_value AS date_value, :time_value AS time_value")) {
             statement.setBoolean("bool_value", true);
             statement.setByte("byte_value", (byte) 7);
             statement.setShort("short_value", (short) 32000);
