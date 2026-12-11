@@ -25,10 +25,6 @@ public abstract class BaseListVectorAccessor extends QueryJDBCAccessor {
 
     private final ZoneId sessionZone;
 
-    protected BaseListVectorAccessor(IntSupplier currentRowSupplier) {
-        this(currentRowSupplier, ZoneId.systemDefault());
-    }
-
     protected BaseListVectorAccessor(IntSupplier currentRowSupplier, ZoneId sessionZone) {
         super(currentRowSupplier);
         this.sessionZone = sessionZone;

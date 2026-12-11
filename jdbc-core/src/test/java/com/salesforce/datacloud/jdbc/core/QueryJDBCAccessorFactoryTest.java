@@ -24,7 +24,9 @@ import com.salesforce.datacloud.jdbc.core.accessor.impl.TimeVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.VarCharVectorAccessor;
 import com.salesforce.datacloud.jdbc.util.RootAllocatorTestExtension;
 import java.nio.charset.StandardCharsets;
+import java.sql.Struct;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntSupplier;
 import lombok.SneakyThrows;
 import org.apache.arrow.vector.LargeVarCharVector;
@@ -350,10 +352,15 @@ public class QueryJDBCAccessorFactoryTest {
     @Test
     @SneakyThrows
     void testCreateAccessorCorrectlyDetectsStructVector() {
-        try (ValueVector valueVector = StructVector.empty("r", rootAllocatorTestExtension.getRootAllocator())) {
+        try (StructVector valueVector = StructVector.empty("r", rootAllocatorTestExtension.getRootAllocator())) {
+            valueVector.allocateNew();
+            valueVector.setValueCount(1);
             QueryJDBCAccessor accessor = QueryJDBCAccessorFactory.createAccessor(valueVector, GET_CURRENT_ROW);
 
             assertThat(accessor).isInstanceOf(StructVectorAccessor.class);
+            assertThat(accessor.getObjectClass()).isEqualTo(Struct.class);
+            // A null type map takes the same path as getObject. This row is not defined.
+            assertThat(accessor.getObject((Map<String, Class<?>>) null)).isNull();
         }
     }
 }

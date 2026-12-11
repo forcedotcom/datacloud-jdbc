@@ -124,6 +124,8 @@ class HyperTypesTest {
         assertThat(HyperTypes.getPrecision(HyperType.decimal(18, 2, true))).isEqualTo(18);
         assertThat(HyperTypes.getPrecision(HyperType.array(HyperType.int32(true), true)))
                 .isEqualTo(10);
+        assertThat(HyperTypes.getPrecision(HyperType.row(Collections.emptyList(), true)))
+                .isEqualTo(0);
     }
 
     @Test
@@ -160,6 +162,8 @@ class HyperTypesTest {
     void displaySizeDecimalWithScaleAddsPointAndSign() {
         assertThat(HyperTypes.getDisplaySize(HyperType.decimal(10, 2, true))).isEqualTo(12);
         assertThat(HyperTypes.getDisplaySize(HyperType.decimal(10, 0, true))).isEqualTo(11);
+        assertThat(HyperTypes.getDisplaySize(HyperType.row(Collections.emptyList(), true)))
+                .isEqualTo(0);
     }
 
     @Test
@@ -175,6 +179,8 @@ class HyperTypesTest {
         assertThat(HyperTypes.isSigned(HyperType.bool(true))).isFalse();
         assertThat(HyperTypes.isSigned(HyperType.varcharUnlimited(true))).isFalse();
         assertThat(HyperTypes.isSigned(HyperType.date(true))).isFalse();
+        assertThat(HyperTypes.isSigned(HyperType.row(Collections.emptyList(), true)))
+                .isFalse();
     }
 
     @Test
@@ -184,6 +190,8 @@ class HyperTypesTest {
         assertThat(HyperTypes.isCaseSensitive(HyperType.varbinary(true))).isTrue();
         assertThat(HyperTypes.isCaseSensitive(HyperType.int32(true))).isFalse();
         assertThat(HyperTypes.isCaseSensitive(HyperType.binary(10, true))).isFalse();
+        assertThat(HyperTypes.isCaseSensitive(HyperType.row(Collections.emptyList(), true)))
+                .isFalse();
     }
 
     @Test

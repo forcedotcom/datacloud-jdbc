@@ -9,10 +9,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.salesforce.datacloud.jdbc.core.accessor.impl.DataCloudArray;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.DataCloudStruct;
+import com.salesforce.datacloud.jdbc.core.accessor.impl.StructVectorAccessor;
 import com.salesforce.datacloud.jdbc.protocol.QueryResultArrowStream;
 import com.salesforce.datacloud.jdbc.util.RootAllocatorTestExtension;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Array;
 import java.sql.SQLFeatureNotSupportedException;
@@ -26,6 +29,7 @@ import org.apache.arrow.memory.RootAllocator;
 import org.apache.arrow.vector.IntVector;
 import org.apache.arrow.vector.VarCharVector;
 import org.apache.arrow.vector.VectorSchemaRoot;
+import org.apache.arrow.vector.complex.LargeListVector;
 import org.apache.arrow.vector.complex.ListVector;
 import org.apache.arrow.vector.complex.StructVector;
 import org.apache.arrow.vector.ipc.ArrowStreamReader;
@@ -71,6 +75,7 @@ class DataCloudStructResultSetTest {
             assertThat(value.getSQLTypeName()).isEqualTo("ROW");
             assertThat(value.getAttributeNames()).containsExactly("f1", "f2");
             assertThat(value.getAttributes()).containsExactly(1, "a");
+            assertThat(value.getAttributes(null)).containsExactly(1, "a");
             assertThat(value.getAttributes(Collections.emptyMap())).containsExactly(1, "a");
             assertThat(value.getAttributes(Collections.singletonMap("OTHER", String.class)))
                     .containsExactly(1, "a");
@@ -261,6 +266,63 @@ class DataCloudStructResultSetTest {
             assertThat(value.getAttributeNames()).isEmpty();
             assertThat(value.getAttributes()).isEmpty();
         }
+    }
+
+    @Test
+    void nullLargeListFieldStaysNull() throws Exception {
+        StructVector outer = struct("r", true);
+        try (StructVector ignored = outer) {
+            LargeListVector items = outer.addOrGet(
+                    "items", new FieldType(true, new ArrowType.LargeList(), null), LargeListVector.class);
+            items.allocateNew();
+            outer.allocateNew();
+            items.setNull(0);
+            outer.setIndexDefined(0);
+            items.setValueCount(1);
+            outer.setValueCount(1);
+
+            // LargeList is not a column type the result set accepts. The field reader still has to
+            // keep a null list slot instead of calling StructVector.getObject.
+            StructVectorAccessor accessor = new StructVectorAccessor(outer, () -> 0, ZoneId.systemDefault());
+            DataCloudStruct row = (DataCloudStruct) accessor.getObject();
+            assertThat(accessor.wasNull()).isFalse();
+            assertThat(row.getAttributeNames()).containsExactly("items");
+            assertThat(row.getAttributes()).containsExactly((Object) null);
+        }
+    }
+
+    @Test
+    void largeListElementVectorIsReadBeforeItsTypeIsRejected() throws Exception {
+        try (LargeListVector inner = LargeListVector.empty("items", ext.getRootAllocator())) {
+            StructVector data = (StructVector) inner.addOrGetVector(new FieldType(true, new ArrowType.Struct(), null))
+                    .getVector();
+            IntVector b = intChild(data, "b", true);
+            b.allocateNew();
+            data.allocateNew();
+            inner.allocateNew();
+            inner.startNewValue(0);
+            b.setSafe(0, 9);
+            data.setIndexDefined(0);
+            inner.endValue(0, 1);
+            b.setValueCount(1);
+            data.setValueCount(1);
+            inner.setValueCount(1);
+
+            // The copy runs, then the element type lookup rejects LargeList. Hyper does not emit it.
+            assertThatThrownBy(() -> new DataCloudArray(inner, 0, 1, ZoneId.systemDefault()))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("LargeList");
+        }
+    }
+
+    @Test
+    void rowValueReaderCannotBeConstructed() throws Exception {
+        Constructor<?> constructor = Class.forName("com.salesforce.datacloud.jdbc.core.accessor.impl.RowValueReader")
+                .getDeclaredConstructor();
+        constructor.setAccessible(true);
+        assertThatThrownBy(constructor::newInstance)
+                .isInstanceOf(InvocationTargetException.class)
+                .hasCauseInstanceOf(UnsupportedOperationException.class);
     }
 
     private static StructVector struct(String name, boolean nullable) {

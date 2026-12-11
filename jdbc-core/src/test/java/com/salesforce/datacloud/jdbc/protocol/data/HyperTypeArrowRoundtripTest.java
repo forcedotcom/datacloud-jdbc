@@ -167,4 +167,13 @@ class HyperTypeArrowRoundtripTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Unsupported Arrow type");
     }
+
+    @Test
+    void nullStructChildNameBecomesEmpty() {
+        Field child = new Field(null, FieldType.nullable(new ArrowType.Int(32, true)), null);
+        Field struct = new Field("r", FieldType.nullable(new ArrowType.Struct()), Collections.singletonList(child));
+        HyperType type = ArrowToHyperTypeMapper.toHyperType(struct);
+        assertThat(type.getFields().get(0).getName()).isEmpty();
+        assertThat(type.getFields().get(0).getType()).isEqualTo(HyperType.int32(true));
+    }
 }
