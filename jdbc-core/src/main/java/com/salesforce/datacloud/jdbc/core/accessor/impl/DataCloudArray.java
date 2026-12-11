@@ -4,6 +4,8 @@
  */
 package com.salesforce.datacloud.jdbc.core.accessor.impl;
 
+import com.salesforce.datacloud.jdbc.core.accessor.QueryJDBCAccessor;
+import com.salesforce.datacloud.jdbc.core.accessor.QueryJDBCAccessorFactory;
 import com.salesforce.datacloud.jdbc.core.types.HyperTypes;
 import com.salesforce.datacloud.jdbc.protocol.data.ArrowToHyperTypeMapper;
 import com.salesforce.datacloud.jdbc.protocol.data.HyperType;
@@ -11,9 +13,13 @@ import com.salesforce.datacloud.jdbc.util.SqlErrorCodes;
 import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.ZoneId;
 import java.util.Map;
 import org.apache.arrow.memory.util.LargeMemoryUtil;
 import org.apache.arrow.vector.FieldVector;
+import org.apache.arrow.vector.complex.LargeListVector;
+import org.apache.arrow.vector.complex.ListVector;
+import org.apache.arrow.vector.complex.StructVector;
 
 public class DataCloudArray implements Array {
 
@@ -24,9 +30,13 @@ public class DataCloudArray implements Array {
             "Array method is not supported in Data Cloud query";
 
     public DataCloudArray(FieldVector dataVector, long startOffset, long valuesCount) {
+        this(dataVector, startOffset, valuesCount, ZoneId.systemDefault());
+    }
+
+    public DataCloudArray(FieldVector dataVector, long startOffset, long valuesCount, ZoneId sessionZone) {
         // Extract data immediately during construction (following PostgreSQL JDBC pattern)
         // This makes the object self-contained and independent of ValueVector lifecycle
-        this.data = extractDataFromVector(dataVector, startOffset, valuesCount);
+        this.data = extractDataFromVector(dataVector, startOffset, valuesCount, sessionZone);
         HyperType elementType = ArrowToHyperTypeMapper.toHyperType(dataVector.getField());
         this.baseTypeName = HyperTypes.toJdbcTypeName(elementType);
         this.baseType = HyperTypes.toJdbcTypeCode(elementType);
@@ -36,7 +46,8 @@ public class DataCloudArray implements Array {
      * Extracts data from ValueVector immediately to avoid lifecycle dependencies.
      * This follows the same pattern as PostgreSQL JDBC: extract data during construction.
      */
-    private Object[] extractDataFromVector(FieldVector dataVector, long startOffset, long valuesCount) {
+    private Object[] extractDataFromVector(
+            FieldVector dataVector, long startOffset, long valuesCount, ZoneId sessionZone) {
         // Handle empty array case
         if (valuesCount <= 0) {
             return new Object[0];
@@ -59,11 +70,59 @@ public class DataCloudArray implements Array {
         // returns stale buffer bytes for null rows when the flag is off (set by Iceberg). Check
         // validity explicitly via isNull(int), which is not flag-gated.
         Object[] result = new Object[LargeMemoryUtil.checkedCastToInt(valuesCount)];
-        for (int i = 0; i < valuesCount; i++) {
-            int absIndex = LargeMemoryUtil.checkedCastToInt(startOffset + i);
-            result[i] = dataVector.isNull(absIndex) ? null : dataVector.getObject(absIndex);
+        if (dataVector instanceof StructVector) {
+            // One binding for every element. StructVector.getObject drops null fields.
+            fillComposite(result, dataVector, startOffset, valuesCount, sessionZone, true);
+        } else if (dataVector instanceof ListVector || dataVector instanceof LargeListVector) {
+            // A nested list must not use getObject: that walks into StructVector.getObject.
+            fillComposite(result, dataVector, startOffset, valuesCount, sessionZone, false);
+        } else {
+            for (int i = 0; i < valuesCount; i++) {
+                int absIndex = LargeMemoryUtil.checkedCastToInt(startOffset + i);
+                result[i] = dataVector.isNull(absIndex) ? null : dataVector.getObject(absIndex);
+            }
         }
         return result;
+    }
+
+    /**
+     * The constructor stays free of checked exceptions so existing array tests can build it inside
+     * lambdas. A failure here is a driver bug.
+     */
+    private static void fillComposite(
+            Object[] result,
+            FieldVector dataVector,
+            long startOffset,
+            long valuesCount,
+            ZoneId sessionZone,
+            boolean structElements) {
+        try {
+            RowValueReader.Binding structBinding =
+                    structElements ? RowValueReader.bind((StructVector) dataVector, sessionZone) : null;
+            IndexCursor cursor = new IndexCursor();
+            QueryJDBCAccessor listAccessor = structElements
+                    ? null
+                    : QueryJDBCAccessorFactory.createAccessor(dataVector, () -> cursor.index, sessionZone);
+            for (int i = 0; i < valuesCount; i++) {
+                int absIndex = LargeMemoryUtil.checkedCastToInt(startOffset + i);
+                if (dataVector.isNull(absIndex)) {
+                    result[i] = null;
+                    continue;
+                }
+                if (structElements) {
+                    result[i] = structBinding.read(absIndex);
+                } else {
+                    cursor.index = absIndex;
+                    result[i] = listAccessor.getArray();
+                }
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Failed to read composite array element", ex);
+        }
+    }
+
+    private static final class IndexCursor {
+        private int index;
     }
 
     @Override

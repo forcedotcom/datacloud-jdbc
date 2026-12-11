@@ -382,6 +382,11 @@ public class DataCloudResultSet implements ReadOnlyResultSet, ForwardOnlyResultS
 
     @Override
     public <T> T getObject(int columnIndex, Class<T> type) throws SQLException {
+        // ARRAY values must come from getArray(). The list accessor's getObject returns Arrow's
+        // List, and for an array of rows that list drops null struct fields.
+        if ((type == Array.class || type == Object.class) && metadata.getColumnType(columnIndex) == Types.ARRAY) {
+            return type.cast(getArray(columnIndex));
+        }
         val accessor = getAccessor(columnIndex);
         val result = accessor.getObject(type);
         updateWasNull(accessor);
@@ -454,7 +459,10 @@ public class DataCloudResultSet implements ReadOnlyResultSet, ForwardOnlyResultS
     }
 
     public Struct getStruct(int columnIndex) throws SQLException {
-        throw new SQLFeatureNotSupportedException("getStruct is not supported");
+        val accessor = getAccessor(columnIndex);
+        val result = accessor.getStruct();
+        updateWasNull(accessor);
+        return result;
     }
 
     @Override

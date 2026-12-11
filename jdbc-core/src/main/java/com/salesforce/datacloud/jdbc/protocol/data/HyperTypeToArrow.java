@@ -4,8 +4,10 @@
  */
 package com.salesforce.datacloud.jdbc.protocol.data;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.apache.arrow.vector.types.DateUnit;
 import org.apache.arrow.vector.types.FloatingPointPrecision;
@@ -34,6 +36,13 @@ public final class HyperTypeToArrow {
         if (type.getKind() == HyperTypeKind.ARRAY) {
             Field childField = toField("$element", type.getElement());
             return new Field(name, fieldType, Collections.singletonList(childField));
+        }
+        if (type.getKind() == HyperTypeKind.ROW) {
+            List<Field> children = new ArrayList<>();
+            for (HyperType.Field rowField : type.getFields()) {
+                children.add(toField(rowField.getName(), rowField.getType()));
+            }
+            return new Field(name, fieldType, children);
         }
         return new Field(name, fieldType, null);
     }
@@ -124,6 +133,8 @@ public final class HyperTypeToArrow {
                 return new ArrowType.Timestamp(TimeUnit.MICROSECOND, "UTC");
             case ARRAY:
                 return new ArrowType.List();
+            case ROW:
+                return new ArrowType.Struct();
             case NULL:
                 return new ArrowType.Null();
             case INTERVAL:

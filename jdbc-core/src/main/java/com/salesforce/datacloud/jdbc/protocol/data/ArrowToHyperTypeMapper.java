@@ -4,6 +4,8 @@
  */
 package com.salesforce.datacloud.jdbc.protocol.data;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import lombok.val;
 import org.apache.arrow.vector.types.pojo.ArrowType;
@@ -57,7 +59,12 @@ public final class ArrowToHyperTypeMapper {
 
         @Override
         public HyperType visit(ArrowType.Struct struct) {
-            throw unsupportedTypeException();
+            List<HyperType.Field> fields = new ArrayList<>();
+            for (Field child : field.getChildren()) {
+                String name = child.getName() == null ? "" : child.getName();
+                fields.add(new HyperType.Field(name, toHyperType(child)));
+            }
+            return HyperType.row(fields, nullable);
         }
 
         @Override

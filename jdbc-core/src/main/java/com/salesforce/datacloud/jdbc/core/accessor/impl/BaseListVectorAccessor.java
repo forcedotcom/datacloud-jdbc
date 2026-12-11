@@ -7,6 +7,7 @@ package com.salesforce.datacloud.jdbc.core.accessor.impl;
 import com.salesforce.datacloud.jdbc.core.accessor.QueryJDBCAccessor;
 import java.sql.Array;
 import java.sql.SQLException;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.function.IntSupplier;
 import lombok.val;
@@ -22,8 +23,11 @@ public abstract class BaseListVectorAccessor extends QueryJDBCAccessor {
 
     protected abstract boolean isNull(int index);
 
-    protected BaseListVectorAccessor(IntSupplier currentRowSupplier) {
+    private final ZoneId sessionZone;
+
+    protected BaseListVectorAccessor(IntSupplier currentRowSupplier, ZoneId sessionZone) {
         super(currentRowSupplier);
+        this.sessionZone = sessionZone;
     }
 
     @Override
@@ -62,6 +66,6 @@ public abstract class BaseListVectorAccessor extends QueryJDBCAccessor {
         val endOffset = getEndOffset(index);
 
         val valuesCount = endOffset - startOffset;
-        return new DataCloudArray(dataVector, startOffset, valuesCount);
+        return new DataCloudArray(dataVector, startOffset, valuesCount, sessionZone);
     }
 }
