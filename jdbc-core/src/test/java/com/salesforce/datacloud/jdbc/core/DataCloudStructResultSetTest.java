@@ -123,7 +123,8 @@ class DataCloudStructResultSetTest {
     @Test
     void nestedStructIsDataCloudStruct() throws Exception {
         StructVector outer = struct("r", true);
-        StructVector inner = outer.addOrGet("inner", new FieldType(true, new ArrowType.Struct(), null), StructVector.class);
+        StructVector inner =
+                outer.addOrGet("inner", new FieldType(true, new ArrowType.Struct(), null), StructVector.class);
         IntVector n = intChild(inner, "n", true);
         n.allocateNew();
         inner.allocateNew();
@@ -156,8 +157,8 @@ class DataCloudStructResultSetTest {
     @Test
     void arrayOfStructKeepsNullElement() throws Exception {
         ListVector list = ListVector.empty("items", ext.getRootAllocator());
-        StructVector data = (StructVector)
-                list.addOrGetVector(new FieldType(true, new ArrowType.Struct(), null)).getVector();
+        StructVector data = (StructVector) list.addOrGetVector(new FieldType(true, new ArrowType.Struct(), null))
+                .getVector();
         IntVector b = intChild(data, "b", true);
         b.allocateNew();
         data.allocateNew();
@@ -185,10 +186,10 @@ class DataCloudStructResultSetTest {
     @Test
     void arrayOfArrayOfStructCopiesInnerRow() throws Exception {
         ListVector outer = ListVector.empty("items", ext.getRootAllocator());
-        ListVector inner = (ListVector)
-                outer.addOrGetVector(new FieldType(true, new ArrowType.List(), null)).getVector();
-        StructVector data = (StructVector)
-                inner.addOrGetVector(new FieldType(true, new ArrowType.Struct(), null)).getVector();
+        ListVector inner = (ListVector) outer.addOrGetVector(new FieldType(true, new ArrowType.List(), null))
+                .getVector();
+        StructVector data = (StructVector) inner.addOrGetVector(new FieldType(true, new ArrowType.Struct(), null))
+                .getVector();
         IntVector b = intChild(data, "b", true);
         b.allocateNew();
         data.allocateNew();
@@ -219,8 +220,8 @@ class DataCloudStructResultSetTest {
     void structFieldThatIsArrayOfStruct() throws Exception {
         StructVector outer = struct("r", true);
         ListVector items = outer.addOrGet("items", new FieldType(true, new ArrowType.List(), null), ListVector.class);
-        StructVector data = (StructVector)
-                items.addOrGetVector(new FieldType(true, new ArrowType.Struct(), null)).getVector();
+        StructVector data = (StructVector) items.addOrGetVector(new FieldType(true, new ArrowType.Struct(), null))
+                .getVector();
         IntVector b = intChild(data, "b", true);
         b.allocateNew();
         data.allocateNew();
@@ -263,7 +264,8 @@ class DataCloudStructResultSetTest {
     }
 
     private static StructVector struct(String name, boolean nullable) {
-        return new StructVector(name, ext.getRootAllocator(), new FieldType(nullable, new ArrowType.Struct(), null), null);
+        return new StructVector(
+                name, ext.getRootAllocator(), new FieldType(nullable, new ArrowType.Struct(), null), null);
     }
 
     private static IntVector intChild(StructVector parent, String name, boolean nullable) {
@@ -285,8 +287,8 @@ class DataCloudStructResultSetTest {
     private static DataCloudResultSet open(org.apache.arrow.vector.FieldVector vector) {
         BufferAllocator writeAllocator = ext.getRootAllocator();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (VectorSchemaRoot root = new VectorSchemaRoot(
-                Collections.singletonList(vector.getField()), Collections.singletonList(vector))) {
+        try (VectorSchemaRoot root =
+                new VectorSchemaRoot(Collections.singletonList(vector.getField()), Collections.singletonList(vector))) {
             root.setRowCount(vector.getValueCount());
             try (ArrowStreamWriter writer = new ArrowStreamWriter(root, null, out)) {
                 writer.start();

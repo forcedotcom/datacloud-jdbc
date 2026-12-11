@@ -153,9 +153,9 @@ class DataCloudNamedParameterStatementTest extends InterceptedHyperTestBase {
     void executesScalarParametersAgainstHyper() throws SQLException {
         try (DataCloudNamedParameterStatement statement = getInterceptedClientConnection()
                 .prepareNamedParameterStatement(
-                        "SELECT :bool_value AS bool_value, :byte_value AS byte_value, :short_value AS short_value, "
-                                + ":long_value AS long_value, :float_value AS float_value, :double_value AS double_value, "
-                                + ":date_value AS date_value, :time_value AS time_value")) {
+                        "SELECT :bool_value AS bool_value, :byte_value AS byte_value, :short_value AS short_value,"
+                            + " :long_value AS long_value, :float_value AS float_value, :double_value AS double_value,"
+                            + " :date_value AS date_value, :time_value AS time_value")) {
             statement.setBoolean("bool_value", true);
             statement.setByte("byte_value", (byte) 7);
             statement.setShort("short_value", (short) 32000);
@@ -244,12 +244,7 @@ class DataCloudNamedParameterStatementTest extends InterceptedHyperTestBase {
     @Test
     void rejectsNullTypesWithoutParameterEncodingSupport() {
         int[] unsupportedTypes = {
-            Types.BINARY,
-            Types.VARBINARY,
-            Types.LONGVARBINARY,
-            Types.TIME_WITH_TIMEZONE,
-            Types.ARRAY,
-            Types.STRUCT
+            Types.BINARY, Types.VARBINARY, Types.LONGVARBINARY, Types.TIME_WITH_TIMEZONE, Types.ARRAY, Types.STRUCT
         };
 
         for (int unsupportedType : unsupportedTypes) {

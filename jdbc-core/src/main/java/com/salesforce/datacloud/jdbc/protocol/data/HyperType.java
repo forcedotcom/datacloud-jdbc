@@ -306,7 +306,9 @@ public class HyperType {
                         rowName.append(", ");
                     }
                     Field field = fields.get(i);
-                    rowName.append(field.getName()).append(' ').append(field.getType().toHyperTypeName());
+                    rowName.append(field.getName())
+                            .append(' ')
+                            .append(field.getType().toHyperTypeName());
                 }
                 rowName.append(')');
                 return rowName.toString();

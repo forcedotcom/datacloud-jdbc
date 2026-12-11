@@ -28,10 +28,10 @@ import java.util.List;
 import java.util.function.IntSupplier;
 import lombok.SneakyThrows;
 import org.apache.arrow.vector.LargeVarCharVector;
-import org.apache.arrow.vector.complex.StructVector;
 import org.apache.arrow.vector.NullVector;
 import org.apache.arrow.vector.ValueVector;
 import org.apache.arrow.vector.VarCharVector;
+import org.apache.arrow.vector.complex.StructVector;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -350,8 +350,7 @@ public class QueryJDBCAccessorFactoryTest {
     @Test
     @SneakyThrows
     void testCreateAccessorCorrectlyDetectsStructVector() {
-        try (ValueVector valueVector =
-                StructVector.empty("r", rootAllocatorTestExtension.getRootAllocator())) {
+        try (ValueVector valueVector = StructVector.empty("r", rootAllocatorTestExtension.getRootAllocator())) {
             QueryJDBCAccessor accessor = QueryJDBCAccessorFactory.createAccessor(valueVector, GET_CURRENT_ROW);
 
             assertThat(accessor).isInstanceOf(StructVectorAccessor.class);

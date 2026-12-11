@@ -80,13 +80,15 @@ class HyperTypeTest {
         assertThatThrownBy(() -> row.getFields().add(new HyperType.Field("x", HyperType.int32(true))))
                 .isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> HyperType.row(null, true)).isInstanceOf(IllegalArgumentException.class);
-        assertThat(HyperType.row(Collections.emptyList(), true).toHyperTypeName()).isEqualTo("row()");
+        assertThat(HyperType.row(Collections.emptyList(), true).toHyperTypeName())
+                .isEqualTo("row()");
         assertThat(row.toHyperTypeName()).isEqualTo("row(f1 integer, f2 character varying)");
-        assertThat(row).isEqualTo(HyperType.row(
-                Arrays.asList(
-                        new HyperType.Field("f1", HyperType.int32(false)),
-                        new HyperType.Field("f2", HyperType.varcharUnlimited(false))),
-                false));
+        assertThat(row)
+                .isEqualTo(HyperType.row(
+                        Arrays.asList(
+                                new HyperType.Field("f1", HyperType.int32(false)),
+                                new HyperType.Field("f2", HyperType.varcharUnlimited(false))),
+                        false));
     }
 
     @Test

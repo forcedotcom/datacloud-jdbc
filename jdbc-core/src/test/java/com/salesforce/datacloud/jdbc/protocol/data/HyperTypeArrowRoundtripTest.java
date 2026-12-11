@@ -69,13 +69,11 @@ class HyperTypeArrowRoundtripTest {
                         Collections.singletonList(new HyperType.Field(
                                 "inner",
                                 HyperType.row(
-                                        Collections.singletonList(
-                                                new HyperType.Field("n", HyperType.int32(true))),
+                                        Collections.singletonList(new HyperType.Field("n", HyperType.int32(true))),
                                         true))),
                         true)),
                 Arguments.of(HyperType.array(
-                        HyperType.row(
-                                Collections.singletonList(new HyperType.Field("b", HyperType.int32(true))), true),
+                        HyperType.row(Collections.singletonList(new HyperType.Field("b", HyperType.int32(true))), true),
                         true)),
                 Arguments.of(HyperType.row(
                         Collections.singletonList(

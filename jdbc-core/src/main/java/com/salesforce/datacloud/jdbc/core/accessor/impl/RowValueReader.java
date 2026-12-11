@@ -62,13 +62,13 @@ final class RowValueReader {
         }
 
         private Cell cellFor(FieldVector child, ZoneId sessionZone) throws SQLException {
-            Types.MinorType minorType = Types.getMinorTypeForArrowType(child.getField().getType());
+            Types.MinorType minorType =
+                    Types.getMinorTypeForArrowType(child.getField().getType());
             if (minorType == Types.MinorType.STRUCT) {
                 Binding nested = new Binding((StructVector) child, sessionZone);
                 return () -> child.isNull(row) ? null : nested.read(row);
             }
-            QueryJDBCAccessor accessor =
-                    QueryJDBCAccessorFactory.createAccessor(child, () -> row, sessionZone);
+            QueryJDBCAccessor accessor = QueryJDBCAccessorFactory.createAccessor(child, () -> row, sessionZone);
             if (minorType == Types.MinorType.LIST || minorType == Types.MinorType.LARGELIST) {
                 // getObject() on a list returns Arrow's List and then StructVector.getObject.
                 return () -> child.isNull(row) ? null : accessor.getArray();
