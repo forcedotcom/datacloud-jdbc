@@ -24,12 +24,17 @@ import salesforce.cdp.hyperdb.v1.HyperServiceGrpc;
 public class JdbcDriverStubProvider implements HyperGrpcStubProvider {
     private final ManagedChannel channel;
 
+    // Used to lazily build a second channel without retries, see getStubWithoutRetries. Null if retries are disabled.
+    private final ManagedChannelBuilder<?> builder;
+
+    private ManagedChannel noRetryChannel;
+
     /**
      * Configure required settings (inbound message size and user agent) in addition to optional keep alive and retry settings based on the provided properties.
      */
     public static JdbcDriverStubProvider of(ManagedChannelBuilder<?> builder, GrpcChannelProperties properties) {
         properties.applyToChannel(builder);
-        return new JdbcDriverStubProvider(builder.build());
+        return new JdbcDriverStubProvider(builder.build(), properties.isRetryEnabled() ? builder : null);
     }
 
     /**
@@ -47,8 +52,32 @@ public class JdbcDriverStubProvider implements HyperGrpcStubProvider {
         return HyperServiceGrpc.newStub(channel);
     }
 
+    /**
+     * Returns a stub on a second channel that has retries disabled. The channel is built lazily from the same
+     * builder on first use, so connections that never run transactional statements pay nothing for it. If retries are
+     * disabled anyway this is simply the regular channel.
+     */
+    @Override
+    public synchronized HyperServiceGrpc.HyperServiceStub getStubWithoutRetries() {
+        if (builder == null) {
+            return getStub();
+        }
+        if (noRetryChannel == null) {
+            builder.disableRetry();
+            noRetryChannel = builder.build();
+        }
+        return HyperServiceGrpc.newStub(noRetryChannel);
+    }
+
     @Override
     public void close() {
+        final ManagedChannel other;
+        synchronized (this) {
+            other = noRetryChannel;
+        }
+        if (other != null && !other.isShutdown()) {
+            other.shutdownNow();
+        }
         if (channel == null || channel.isShutdown() || channel.isTerminated()) {
             return;
         }

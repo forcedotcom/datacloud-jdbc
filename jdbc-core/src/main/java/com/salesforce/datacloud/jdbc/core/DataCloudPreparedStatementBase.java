@@ -106,8 +106,7 @@ abstract class DataCloudPreparedStatementBase<P> extends DataCloudStatement {
     }
 
     public boolean execute() throws SQLException {
-        resultSet = executeQuery();
-        return true;
+        return super.execute(sql);
     }
 
     public ResultSet executeQuery() throws SQLException {
@@ -116,6 +115,11 @@ abstract class DataCloudPreparedStatementBase<P> extends DataCloudStatement {
     }
 
     public int executeUpdate() throws SQLException {
+        return super.executeUpdate(sql);
+    }
+
+    @Override
+    public int executeUpdate(String sql) throws SQLException {
         throw new SQLException(NOT_SUPPORTED_IN_DATACLOUD_QUERY, SqlErrorCodes.FEATURE_NOT_SUPPORTED);
     }
 

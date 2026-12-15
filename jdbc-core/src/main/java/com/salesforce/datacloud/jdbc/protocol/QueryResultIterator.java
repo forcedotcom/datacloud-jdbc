@@ -42,6 +42,17 @@ public class QueryResultIterator extends SyncIteratorAdapter<QueryResult> implem
         return new QueryResultIterator(AsyncQueryResultIterator.of(stub, executeQueryParam));
     }
 
+    /**
+     * Like {@link #of(HyperServiceGrpc.HyperServiceStub, QueryParam)} but uses {@code executeQueryStub} only for the
+     * initial ExecuteQuery call; follow-up calls use {@code stub}.
+     */
+    public static QueryResultIterator of(
+            HyperServiceGrpc.HyperServiceStub stub,
+            HyperServiceGrpc.HyperServiceStub executeQueryStub,
+            QueryParam executeQueryParam) {
+        return new QueryResultIterator(AsyncQueryResultIterator.of(stub, executeQueryStub, executeQueryParam));
+    }
+
     private final AsyncQueryResultIterator asyncIterator;
 
     private QueryResultIterator(AsyncQueryResultIterator asyncIterator) {

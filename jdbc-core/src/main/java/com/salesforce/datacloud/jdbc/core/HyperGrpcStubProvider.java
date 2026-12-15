@@ -22,4 +22,20 @@ public interface HyperGrpcStubProvider extends AutoCloseable {
      * @return the stub
      */
     HyperServiceGrpc.HyperServiceStub getStub();
+
+    /**
+     * Returns a stub whose calls are never transparently retried by the channel.
+     *
+     * <p>The driver uses this stub for ExecuteQuery calls that must not be replayed: transaction control statements
+     * (BEGIN / COMMIT / ROLLBACK), any statement inside a transaction block, and DML. A replay of such a call after
+     * an uncertain failure could apply it twice or commit/rollback an unexpected state.
+     *
+     * <p>The default implementation returns {@link #getStub()}. Providers that configure retries on their channel
+     * must override this method, otherwise transactional statements may be retried by the channel.
+     *
+     * @return the stub
+     */
+    default HyperServiceGrpc.HyperServiceStub getStubWithoutRetries() {
+        return getStub();
+    }
 }

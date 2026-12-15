@@ -14,6 +14,7 @@ import com.salesforce.datacloud.query.v3.QueryStatus;
 import io.grpc.StatusRuntimeException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.SQLWarning;
 import java.sql.Statement;
 import java.time.DateTimeException;
@@ -103,6 +104,15 @@ public class DataCloudStatement implements Statement, AutoCloseable {
             querySettings.put(
                     "query_timeout", queryTimeout.getServerQueryTimeout().toMillis() + "ms");
         }
+        if (connection.isTransactional()) {
+            // Opt into server side sessions, see DataCloudConnection#observeStatus.
+            // never override a value the user set explicitly
+            querySettings.putIfAbsent(DataCloudConnection.SESSION_SUPPORT_SETTING, "true");
+            val token = connection.getSessionToken();
+            if (token != null) {
+                builder.setSessionToken(token);
+            }
+        }
         if (!querySettings.isEmpty()) {
             builder.putAllSettings(querySettings);
         }
@@ -128,6 +138,11 @@ public class DataCloudStatement implements Statement, AutoCloseable {
 
     /** Set on the adaptive path; null on the async path. Used by {@link #getResultSet()}. */
     private QueryResultIterator adaptiveIterator;
+
+    /** Affected rows of the last statement or -1 if it produced a result set / nothing was executed. */
+    private long updateCount = -1;
+
+    private static final String NO_RESULT_SET = "The statement did not produce a result set";
 
     private void assertQueryExecuted() throws SQLException {
         if (queryHandle == null) {
@@ -175,7 +190,7 @@ public class DataCloudStatement implements Statement, AutoCloseable {
     public boolean execute(String sql) throws SQLException {
         log.debug("Entering execute");
         try {
-            executeAdaptiveQuery(sql);
+            executeAdaptiveQuery(sql, false);
         } catch (StatusRuntimeException ex) {
             String queryId = null;
             if (queryHandle != null && queryHandle.getQueryStatus() != null) {
@@ -184,7 +199,8 @@ public class DataCloudStatement implements Statement, AutoCloseable {
             val includeCustomerDetail = connection.getConnectionProperties().isIncludeCustomerDetailInReason();
             throw QueryExceptionHandler.createException(includeCustomerDetail, sql, queryId, ex);
         }
-        return true;
+        // True only if the first result is a result set (JDBC); otherwise getUpdateCount() has the affected rows.
+        return adaptiveIterator != null;
     }
 
     @Override
@@ -193,7 +209,12 @@ public class DataCloudStatement implements Statement, AutoCloseable {
         val includeCustomerDetail = connection.getConnectionProperties().isIncludeCustomerDetailInReason();
         try {
             val sessionZone = resolveSessionTimeZone();
-            val iterator = executeAdaptiveQuery(sql);
+            val iterator = executeAdaptiveQuery(sql, false);
+            if (adaptiveIterator == null) {
+                throw new SQLException(
+                        NO_RESULT_SET + ", use executeUpdate or execute for statements that do not return rows",
+                        "HY000");
+            }
             // Resolve queryId once before allocator construction so a throw between arrowStream
             // creation and DataCloudResultSet.of can't strand the allocator outside its try/catch.
             val queryId = iterator.getQueryStatus().getQueryId();
@@ -214,7 +235,38 @@ public class DataCloudStatement implements Statement, AutoCloseable {
         }
     }
 
-    private QueryResultIterator executeAdaptiveQuery(String sql) throws SQLException {
+    /**
+     * Runs the statement. Sets {@link #adaptiveIterator} only if the statement produced a result set; otherwise
+     * {@link #updateCount} holds the affected rows. In a transaction (autoCommit=false) the statement runs under the
+     * connection's statement lock, BEGIN is sent first if needed, ExecuteQuery is never retried and the statement is
+     * run to completion before returning so the next statement can reuse the session token.
+     */
+    private QueryResultIterator executeAdaptiveQuery(String sql, boolean forWrite) throws SQLException {
+        resultSet = null;
+        adaptiveIterator = null;
+        updateCount = -1;
+        val transactional = connection.isTransactional();
+        val lock = connection.getStatementLock();
+        if (transactional) {
+            lock.lock();
+        }
+        try {
+            if (transactional) {
+                connection.beginIfNeeded(sql);
+            }
+            return executeAdaptiveQueryLocked(sql, transactional, forWrite);
+        } catch (SQLException | RuntimeException e) {
+            connection.markFailure(sql);
+            throw e;
+        } finally {
+            if (transactional) {
+                lock.unlock();
+            }
+        }
+    }
+
+    private QueryResultIterator executeAdaptiveQueryLocked(String sql, boolean transactional, boolean forWrite)
+            throws SQLException {
         val queryTimeout = QueryTimeout.of(
                 statementProperties.getQueryTimeout(), statementProperties.getQueryTimeoutLocalEnforcementDelay());
         val paramBuilder = getQueryParamBuilder(sql, queryTimeout, QueryParam.TransferMode.ADAPTIVE);
@@ -229,8 +281,16 @@ public class DataCloudStatement implements Statement, AutoCloseable {
                 .getStub()
                 .withDeadlineAfter(
                         queryTimeout.getLocalDeadline().getRemaining().toMillis(), TimeUnit.MILLISECONDS);
-        val iterator = QueryResultIterator.of(stub, queryParam);
-        adaptiveIterator = iterator;
+        // The initial ExecuteQuery must not be replayed by the channel retry policy if it carries a session token or
+        // changes data. The token header is attached to that call only, follow-up calls use `stub`.
+        val noRetry = transactional || forWrite;
+        val executeStub = noRetry
+                ? connection
+                        .getExecuteQueryStub(transactional ? connection.getSessionToken() : null, true)
+                        .withDeadlineAfter(
+                                queryTimeout.getLocalDeadline().getRemaining().toMillis(), TimeUnit.MILLISECONDS)
+                : stub;
+        val iterator = QueryResultIterator.of(stub, executeStub, queryParam);
         queryHandle = new QueryHandle() {
             @Override
             public salesforce.cdp.hyperdb.v1.QueryStatus getQueryStatus() {
@@ -243,12 +303,50 @@ public class DataCloudStatement implements Statement, AutoCloseable {
                 return proto == null ? null : QueryStatus.of(proto);
             }
         };
-        // Ensure query status is initialized
-        iterator.hasNext();
+        // Ensure query status is initialized. For statements without a result set this also drives the statement to
+        // completion, we must never fetch results for them (the server rejects GetQueryResult).
+        val hasResult = iterator.hasNext();
+        val proto = iterator.getQueryStatus();
+        if (transactional) {
+            val endsBlock = DataCloudConnection.endsTransactionBlock(sql);
+            connection.observeStatus(proto, endsBlock);
+            if (proto != null && !DataCloudConnection.isTerminal(proto)) {
+                connection.waitForCompletion(proto.getQueryId(), queryTimeout.getLocalDeadline(), endsBlock);
+            }
+        }
+        if (hasResult) {
+            adaptiveIterator = iterator;
+        } else {
+            updateCount = proto == null ? 0 : proto.getRowCount();
+        }
         return iterator;
     }
 
     protected void executeAsyncQueryInternal(String sql) throws SQLException {
+        resultSet = null;
+        adaptiveIterator = null;
+        updateCount = -1;
+        val transactional = connection.isTransactional();
+        val lock = connection.getStatementLock();
+        if (transactional) {
+            lock.lock();
+        }
+        try {
+            if (transactional) {
+                connection.beginIfNeeded(sql);
+            }
+            executeAsyncQueryLocked(sql, transactional);
+        } catch (SQLException | RuntimeException e) {
+            connection.markFailure(sql);
+            throw e;
+        } finally {
+            if (transactional) {
+                lock.unlock();
+            }
+        }
+    }
+
+    private void executeAsyncQueryLocked(String sql, boolean transactional) throws SQLException {
         val includeCustomerDetail = connection.getConnectionProperties().isIncludeCustomerDetailInReason();
         try {
             val queryTimeout = QueryTimeout.of(
@@ -259,11 +357,31 @@ public class DataCloudStatement implements Statement, AutoCloseable {
                     .getStub()
                     .withDeadlineAfter(
                             queryTimeout.getLocalDeadline().getRemaining().toMillis(), TimeUnit.MILLISECONDS);
+            val executeStub = transactional
+                    ? connection
+                            .getExecuteQueryStub(connection.getSessionToken(), true)
+                            .withDeadlineAfter(
+                                    queryTimeout
+                                            .getLocalDeadline()
+                                            .getRemaining()
+                                            .toMillis(),
+                                    TimeUnit.MILLISECONDS)
+                    : stub;
 
             // We set the deadline based off the query timeout here as the server-side doesn't properly enforce
             // the query timeout during the initial compilation phase. By setting the deadline, we can ensure
             // that the query timeout is enforced also when the server hangs during compilation.
-            val handle = AsyncQueryAccessHandle.of(stub, queryParam);
+            val handle = AsyncQueryAccessHandle.of(executeStub, queryParam);
+            if (transactional) {
+                val endsBlock = DataCloudConnection.endsTransactionBlock(sql);
+                connection.observeStatus(handle.getLatestStatus(), endsBlock);
+                // Must wait for each transactional statement to complete (failures of async statements surface on
+                // the follow-up calls), and before the next statement uses the token.
+                if (!DataCloudConnection.isTerminal(handle.getLatestStatus())) {
+                    connection.waitForCompletion(
+                            handle.getQueryStatus().getQueryId(), queryTimeout.getLocalDeadline(), endsBlock);
+                }
+            }
             // Seed the observable wrapper from the initial proto so callers see a non-null wrapper
             // before the result set is consumed.
             asyncLatestStatus.set(QueryStatus.of(handle.getQueryStatus()));
@@ -297,7 +415,27 @@ public class DataCloudStatement implements Statement, AutoCloseable {
 
     @Override
     public int executeUpdate(String sql) throws SQLException {
-        throw new SQLException(NOT_SUPPORTED_IN_DATACLOUD_QUERY, SqlErrorCodes.FEATURE_NOT_SUPPORTED);
+        log.debug("Entering executeUpdate");
+        return executeUpdateInternal(sql);
+    }
+
+    /** Runs a statement that must not return a result set and returns the number of affected rows. */
+    protected int executeUpdateInternal(String sql) throws SQLException {
+        try {
+            executeAdaptiveQuery(sql, true);
+        } catch (StatusRuntimeException ex) {
+            String queryId = null;
+            if (queryHandle != null && queryHandle.getQueryStatus() != null) {
+                queryId = queryHandle.getQueryStatus().getQueryId();
+            }
+            val includeCustomerDetail = connection.getConnectionProperties().isIncludeCustomerDetailInReason();
+            throw QueryExceptionHandler.createException(includeCustomerDetail, sql, queryId, ex);
+        }
+        if (adaptiveIterator != null) {
+            adaptiveIterator = null;
+            throw new SQLException("executeUpdate produced a result set, use executeQuery or execute instead", "HY000");
+        }
+        return (int) Math.min(updateCount, Integer.MAX_VALUE);
     }
 
     /**
@@ -427,6 +565,10 @@ public class DataCloudStatement implements Statement, AutoCloseable {
     @Override
     public ResultSet getResultSet() throws SQLException {
         assertQueryExecuted();
+        if (updateCount >= 0 && resultSet == null) {
+            // The last statement produced no result set (write / DDL / transaction control).
+            return null;
+        }
         val includeCustomerDetail = connection.getConnectionProperties().isIncludeCustomerDetailInReason();
         try {
             val sessionZone = resolveSessionTimeZone();
@@ -459,6 +601,10 @@ public class DataCloudStatement implements Statement, AutoCloseable {
                     "getResultSet",
                     log);
         } catch (StatusRuntimeException ex) {
+            if (ex.getStatus().getCode() == io.grpc.Status.Code.FAILED_PRECONDITION
+                    && String.valueOf(ex.getStatus().getDescription()).contains("has not produced a schema")) {
+                return null;
+            }
             throw QueryExceptionHandler.createException(
                     includeCustomerDetail, null, queryHandle.getQueryStatus().getQueryId(), ex);
         }
@@ -466,11 +612,13 @@ public class DataCloudStatement implements Statement, AutoCloseable {
 
     @Override
     public int getUpdateCount() {
-        return 0;
+        return (int) Math.min(updateCount, Integer.MAX_VALUE);
     }
 
     @Override
     public boolean getMoreResults() {
+        // A statement has at most one result: moving past it consumes the update count.
+        updateCount = -1;
         return false;
     }
 
@@ -507,21 +655,25 @@ public class DataCloudStatement implements Statement, AutoCloseable {
 
     @Override
     public void addBatch(String sql) throws SQLException {
-        throw new SQLException(BATCH_EXECUTION_IS_NOT_SUPPORTED, SqlErrorCodes.FEATURE_NOT_SUPPORTED);
+        throw new SQLFeatureNotSupportedException(
+                BATCH_EXECUTION_IS_NOT_SUPPORTED, SqlErrorCodes.FEATURE_NOT_SUPPORTED);
     }
 
     @Override
     public void clearBatch() throws SQLException {
-        throw new SQLException(BATCH_EXECUTION_IS_NOT_SUPPORTED, SqlErrorCodes.FEATURE_NOT_SUPPORTED);
+        throw new SQLFeatureNotSupportedException(
+                BATCH_EXECUTION_IS_NOT_SUPPORTED, SqlErrorCodes.FEATURE_NOT_SUPPORTED);
     }
 
     @Override
     public int[] executeBatch() throws SQLException {
-        throw new SQLException(BATCH_EXECUTION_IS_NOT_SUPPORTED, SqlErrorCodes.FEATURE_NOT_SUPPORTED);
+        throw new SQLFeatureNotSupportedException(
+                BATCH_EXECUTION_IS_NOT_SUPPORTED, SqlErrorCodes.FEATURE_NOT_SUPPORTED);
     }
 
     @Override
     public boolean getMoreResults(int current) {
+        updateCount = -1;
         return false;
     }
 

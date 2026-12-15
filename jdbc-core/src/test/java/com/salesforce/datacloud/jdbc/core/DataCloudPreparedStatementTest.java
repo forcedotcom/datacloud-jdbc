@@ -323,7 +323,6 @@ public class DataCloudPreparedStatementTest extends InterceptedHyperTestBase {
                 impl("setNClob", s -> s.setNClob(1, (Reader) null)),
                 impl("setBytes", s -> s.setBytes(1, null)),
                 impl("setNull", s -> s.setNull(1, Types.ARRAY, "ARRAY")),
-                impl("executeUpdate", DataCloudPreparedStatement::executeUpdate),
                 impl("executeUpdate", s -> s.executeUpdate("")),
                 impl("addBatch", s -> s.addBatch("")),
                 impl("executeBatch", DataCloudStatement::executeBatch),

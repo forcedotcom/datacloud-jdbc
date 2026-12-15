@@ -220,10 +220,9 @@ public class DataCloudStatementFunctionalTest {
     public void testExecuteUpdate() {
         assertWithStatement(statement -> {
             String sql = "UPDATE table SET column = value";
+            // executeUpdate is implemented now; invalid SQL is rejected by the server, not by the driver.
             val e = assertThrows(SQLException.class, () -> statement.executeUpdate(sql));
-            assertThat(e)
-                    .hasMessageContaining("is not supported in Data Cloud query")
-                    .hasFieldOrPropertyWithValue("SQLState", "0A000");
+            assertThat(e).hasMessageNotContaining("is not supported in Data Cloud query");
         });
     }
 
