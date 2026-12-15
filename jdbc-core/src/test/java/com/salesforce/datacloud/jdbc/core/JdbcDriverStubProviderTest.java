@@ -13,6 +13,7 @@ import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -214,5 +215,31 @@ class JdbcDriverStubProviderTest {
         assert Thread.currentThread().isInterrupted() : "Thread interrupt status should be restored";
         // Clear interrupt status for other tests
         Thread.interrupted();
+    }
+
+    @Test
+    void noRetryStubUsesALazilyBuiltSecondChannelThatIsClosedWithTheProvider() {
+        val mockChannel = mock(ManagedChannel.class);
+        val mockChannelBuilder = getMockChannelBuilderWithChannel(mockChannel);
+        val provider = JdbcDriverStubProvider.of(mockChannelBuilder);
+        verify(mockChannelBuilder, never()).disableRetry();
+
+        provider.getStubWithoutRetries();
+        provider.getStubWithoutRetries();
+
+        verify(mockChannelBuilder).disableRetry();
+        verify(mockChannelBuilder, times(2)).build();
+        provider.close();
+        verify(mockChannel, times(2)).shutdownNow();
+    }
+
+    @Test
+    void noRetryStubIsTheRegularChannelWhenRetriesAreDisabled() {
+        val mockChannelBuilder = getMockChannelBuilder();
+        val properties = GrpcChannelProperties.builder().retryEnabled(false).build();
+        try (val provider = JdbcDriverStubProvider.of(mockChannelBuilder, properties)) {
+            provider.getStubWithoutRetries();
+            verify(mockChannelBuilder, never()).disableRetry();
+        }
     }
 }

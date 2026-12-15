@@ -70,7 +70,20 @@ public class AsyncQueryResultIterator implements AsyncIterator<QueryResult>, Raw
      * @return a new AsyncQueryResultIterator instance
      */
     public static AsyncQueryResultIterator of(HyperServiceGrpc.HyperServiceStub stub, QueryParam executeQueryParam) {
-        AsyncExecuteQueryIterator executeQueryIterator = AsyncExecuteQueryIterator.of(stub, executeQueryParam);
+        return of(stub, stub, executeQueryParam);
+    }
+
+    /**
+     * Like {@link #of(HyperServiceGrpc.HyperServiceStub, QueryParam)} but uses a dedicated stub for the initial
+     * ExecuteQuery call. All follow-up calls (GetQueryInfo / GetQueryResult) use {@code stub}. This allows
+     * ExecuteQuery-only headers (e.g. a transaction session token) and call-specific retry behavior.
+     */
+    public static AsyncQueryResultIterator of(
+            HyperServiceGrpc.HyperServiceStub stub,
+            HyperServiceGrpc.HyperServiceStub executeQueryStub,
+            QueryParam executeQueryParam) {
+        AsyncExecuteQueryIterator executeQueryIterator =
+                AsyncExecuteQueryIterator.of(executeQueryStub, executeQueryParam);
         // With non async transfer modes the first chunk is returned inline and thus we start with chunk 1
         long nextChunk = executeQueryParam.getTransferMode() == QueryParam.TransferMode.ASYNC ? 0 : 1;
         return new AsyncQueryResultIterator(
