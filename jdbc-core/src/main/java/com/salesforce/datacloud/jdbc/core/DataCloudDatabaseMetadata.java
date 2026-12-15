@@ -71,7 +71,7 @@ public class DataCloudDatabaseMetadata implements DatabaseMetaData {
 
     @Override
     public boolean isReadOnly() {
-        return true;
+        return false;
     }
 
     @Override
@@ -303,7 +303,7 @@ public class DataCloudDatabaseMetadata implements DatabaseMetaData {
 
     @Override
     public boolean supportsMultipleTransactions() {
-        return false;
+        return true;
     }
 
     @Override
@@ -630,17 +630,17 @@ public class DataCloudDatabaseMetadata implements DatabaseMetaData {
 
     @Override
     public int getDefaultTransactionIsolation() {
-        return Connection.TRANSACTION_NONE;
+        return Connection.TRANSACTION_REPEATABLE_READ;
     }
 
     @Override
     public boolean supportsTransactions() {
-        return false;
+        return true;
     }
 
     @Override
     public boolean supportsTransactionIsolationLevel(int level) {
-        return false;
+        return level == Connection.TRANSACTION_REPEATABLE_READ || level == Connection.TRANSACTION_READ_COMMITTED;
     }
 
     @Override

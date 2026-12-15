@@ -145,6 +145,9 @@ message QueryParam {
   // once those are produced. Set to 0 in order to only retrieve the schema
   // without actually producing any rows.
   optional uint64 query_row_limit = 10;
+  // Opaque continuation token. Also send it in x-hyperdb-query-id on
+  // ExecuteQuery.
+  optional string session_token = 11;
 }
 
 // The query parameters of type Arrow, used in `parameters` field of the
@@ -399,6 +402,9 @@ message QueryStatus {
   // See `Staleness`
   // If empty, the result is fresh (i.e., non-stale).
   repeated Staleness staleness_reasons = 9;
+  // At RESULTS_PRODUCED or FINISHED, use this token on next ExecuteQuery. An
+  // absent token ends the block. On error keep the previous token.
+  optional string session_token = 11;
 }
 
 // The query execution stats present in QueryStatus response

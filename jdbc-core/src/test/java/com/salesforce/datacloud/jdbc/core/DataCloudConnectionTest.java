@@ -61,7 +61,7 @@ class DataCloudConnectionTest extends InterceptedHyperTestBase {
     @Test
     void testGetTransactionIsolation() {
         try (val connection = getInterceptedClientConnection()) {
-            assertThat(connection.getTransactionIsolation()).isEqualTo(Connection.TRANSACTION_NONE);
+            assertThat(connection.getTransactionIsolation()).isEqualTo(Connection.TRANSACTION_REPEATABLE_READ);
         }
     }
 
