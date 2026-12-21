@@ -42,6 +42,12 @@ dependencies {
     testRuntimeOnly(libs.scalatestplus.junit5)
 }
 
+// Spark brings its own arrow-memory-netty (12.0.1). jdbc-core uses arrow-memory-unsafe, so the old Netty allocator
+// would no longer be upgraded to Arrow 17 by version conflict resolution and Arrow 17 cannot load its factory.
+configurations.testRuntimeClasspath {
+    exclude(group = "org.apache.arrow", module = "arrow-memory-netty")
+}
+
 tasks.named("compileScala") {
     dependsOn(":jdbc-grpc:compileJava")
     dependsOn(":jdbc-core:compileJava")
