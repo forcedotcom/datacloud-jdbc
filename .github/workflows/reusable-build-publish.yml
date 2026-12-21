@@ -136,14 +136,16 @@ jobs:
         with:
           fetch-depth: 1
       - run: git fetch --no-tags --depth=1 origin main
-      - name: Setup Java with 8, 17 and 25 toolchains
+      # The last version listed becomes JAVA_HOME, which runs Gradle itself. Gradle 8.14 cannot run on JDK 25, so keep 17
+        # last; JDK 25 is only used as the test launcher through the toolchain (-PtestJavaVersion=25).
+      - name: Setup Java with 8, 25 and 17 toolchains
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: |
             8
-            17
             25
+            17
       - uses: gradle/actions/setup-gradle@v4
       - name: Cache hyper artifacts
         uses: actions/cache@v4
