@@ -13,6 +13,7 @@ import com.salesforce.datacloud.query.v3.QueryStatus;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import java.sql.SQLException;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ public final class DataCloudQueryPolling {
     private final QueryAccessGrpcClient client;
     private final boolean includeCustomerDetailInReason;
     private final Predicate<QueryStatus> predicate;
+    private final Consumer<salesforce.cdp.hyperdb.v1.QueryStatus> rawStatusListener;
     private QueryStatus lastStatus = null;
 
     /**
@@ -41,7 +43,19 @@ public final class DataCloudQueryPolling {
             QueryAccessGrpcClient queryClient,
             boolean includeCustomerDetailInReason,
             Predicate<QueryStatus> predicate) {
-        return new DataCloudQueryPolling(queryClient, includeCustomerDetailInReason, predicate);
+        return new DataCloudQueryPolling(queryClient, includeCustomerDetailInReason, predicate, status -> {});
+    }
+
+    /**
+     * Like {@link #of(QueryAccessGrpcClient, boolean, Predicate)} but additionally hands every raw protocol status
+     * received while polling to {@code rawStatusListener} (e.g. to observe transaction session tokens).
+     */
+    public static DataCloudQueryPolling of(
+            QueryAccessGrpcClient queryClient,
+            boolean includeCustomerDetailInReason,
+            Predicate<QueryStatus> predicate,
+            Consumer<salesforce.cdp.hyperdb.v1.QueryStatus> rawStatusListener) {
+        return new DataCloudQueryPolling(queryClient, includeCustomerDetailInReason, predicate, rawStatusListener);
     }
 
     /**
@@ -68,6 +82,7 @@ public final class DataCloudQueryPolling {
                         continue;
                     }
 
+                    rawStatusListener.accept(info.getQueryStatus());
                     lastStatus = QueryStatus.of(info.getQueryStatus());
                     if (predicate.test(lastStatus)) {
                         return lastStatus;

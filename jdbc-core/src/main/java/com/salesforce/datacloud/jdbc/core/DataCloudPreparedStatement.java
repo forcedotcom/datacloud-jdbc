@@ -154,7 +154,8 @@ public class DataCloudPreparedStatement extends DataCloudPreparedStatementBase<I
 
     @Override
     public void addBatch() throws SQLException {
-        throw new SQLException(BATCH_EXECUTION_IS_NOT_SUPPORTED, SqlErrorCodes.FEATURE_NOT_SUPPORTED);
+        throw new java.sql.SQLFeatureNotSupportedException(
+                BATCH_EXECUTION_IS_NOT_SUPPORTED, SqlErrorCodes.FEATURE_NOT_SUPPORTED);
     }
 
     @Override

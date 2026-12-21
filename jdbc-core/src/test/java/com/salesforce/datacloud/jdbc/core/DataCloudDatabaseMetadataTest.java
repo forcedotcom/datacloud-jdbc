@@ -97,7 +97,7 @@ public class DataCloudDatabaseMetadataTest {
 
     @Test
     public void testIsReadOnly() {
-        assertThat(dataCloudDatabaseMetadata.isReadOnly()).isTrue();
+        assertThat(dataCloudDatabaseMetadata.isReadOnly()).isFalse();
     }
 
     @Test
@@ -340,7 +340,7 @@ public class DataCloudDatabaseMetadataTest {
 
     @Test
     public void testSupportsMultipleTransactions() {
-        assertThat(dataCloudDatabaseMetadata.supportsMultipleTransactions()).isFalse();
+        assertThat(dataCloudDatabaseMetadata.supportsMultipleTransactions()).isTrue();
     }
 
     @Test
@@ -667,12 +667,13 @@ public class DataCloudDatabaseMetadataTest {
 
     @Test
     public void testGetDefaultTransactionIsolation() {
-        assertThat(dataCloudDatabaseMetadata.getDefaultTransactionIsolation()).isEqualTo(Connection.TRANSACTION_NONE);
+        assertThat(dataCloudDatabaseMetadata.getDefaultTransactionIsolation())
+                .isEqualTo(Connection.TRANSACTION_REPEATABLE_READ);
     }
 
     @Test
     public void testSupportsTransactions() {
-        assertThat(dataCloudDatabaseMetadata.supportsTransactions()).isFalse();
+        assertThat(dataCloudDatabaseMetadata.supportsTransactions()).isTrue();
     }
 
     @Test
