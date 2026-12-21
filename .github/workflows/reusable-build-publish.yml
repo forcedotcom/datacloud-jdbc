@@ -126,6 +126,49 @@ jobs:
             build/hyperd/*.log
           retention-days: 5
 
+  # The main build runs tests on Java 8. This lane runs jdbc-core on JDK 25 to catch regressions such as Netty 4.2
+  # defaulting to io.netty.noUnsafe=true there, which breaks arrow-memory-netty.
+  test-jdk25:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - run: git fetch --no-tags --depth=1 origin main
+      - name: Setup Java with 8, 17 and 25 toolchains
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: |
+            8
+            17
+            25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Cache hyper artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            .hyper/hyper-*.zip
+            .hyperd/hyperd
+            .hyperd/*.so
+          key: ${{ runner.os }}-hyper-${{ needs.prepare.outputs.hyper_version }}
+          restore-keys: ${{ runner.os }}-hyper-${{ needs.prepare.outputs.hyper_version }}
+      - name: Extract Hyper
+        run: ./gradlew extractHyper
+      - name: Run jdbc-core tests on JDK 25
+        run: ./gradlew :jdbc-core:test -PtestJavaVersion=25 --no-build-cache
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+      - name: Upload hyper logs on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-jdk25
+          path: |
+            build/hyperd/*.log
+          retention-days: 5
+
   integration-test:
     needs: [ prepare, build ]
     runs-on: ubuntu-latest
