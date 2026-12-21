@@ -39,7 +39,7 @@ protobuf = "4.36.2"
 slf4j = "2.0.20"
 
 [libraries]
-apache-arrow-memory-netty = { module = "org.apache.arrow:arrow-memory-netty", version.ref = "arrow" }
+apache-arrow-memory-unsafe = { module = "org.apache.arrow:arrow-memory-unsafe", version.ref = "arrow" }
 apache-arrow-vector = { module = "org.apache.arrow:arrow-vector", version.ref = "arrow" }
 apache-commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "org-apache-commons-commons-lang3" }
 apache-httpcomponents-httpclient = { module = "org.apache.httpcomponents.client5:httpclient5", version.ref = "apache-httpcomponents-httpclient" }
@@ -87,7 +87,7 @@ spark-sql = { module = "org.apache.spark:spark-sql_2.13", version.ref = "org-apa
 
 [bundles]
 arrow = [
-    "apache-arrow-memory-netty",
+    "apache-arrow-memory-unsafe",
     "apache-arrow-vector",
 ]
 grpc-impl = [

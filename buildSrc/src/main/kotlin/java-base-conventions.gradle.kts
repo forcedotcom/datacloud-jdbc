@@ -60,8 +60,14 @@ tasks.withType<Test>().configureEach {
         excludes = listOf("io.netty.buffer.*Event")
     }
 
+    // Tests run on Java 8 by default. Pass -PtestJavaVersion=25 to run them on another JDK (CI has a JDK 25 lane).
+    val testJavaVersion = (findProperty("testJavaVersion") as String?)?.toInt() ?: 8
     javaLauncher = javaToolchains.launcherFor {
-        languageVersion = JavaLanguageVersion.of(8)
+        languageVersion = JavaLanguageVersion.of(testJavaVersion)
+    }
+    // Arrow needs reflective access to java.nio on Java 9+.
+    if (testJavaVersion > 8) {
+        jvmArgs("--add-opens=java.base/java.nio=ALL-UNNAMED")
     }
 
     useJUnitPlatform()
