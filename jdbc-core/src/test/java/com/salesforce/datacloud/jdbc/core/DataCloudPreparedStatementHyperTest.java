@@ -265,10 +265,19 @@ public class DataCloudPreparedStatementHyperTest {
                     assertThat(metadata.getColumnName(3)).isEqualTo("value");
                     assertThat(metadata.getColumnTypeName(3)).isEqualTo("DECIMAL");
 
-                    // Verify that the query actually finished
-                    ResultSet resultSet = logScope.executeQuery("SELECT COUNT(*) FROM hyper_log WHERE k='query-end'");
-                    resultSet.next();
-                    Assertions.assertThat(resultSet.getDouble(1)).isEqualTo(1);
+                    // query-end is written when the server finishes cancelling the metadata query.
+                    // That log line can land after getMetaData returns.
+                    double queryEndCount = 0;
+                    for (int attempt = 0; attempt < 25 && queryEndCount != 1; attempt++) {
+                        if (attempt > 0) {
+                            Thread.sleep(100);
+                        }
+                        ResultSet resultSet =
+                                logScope.executeQuery("SELECT COUNT(*) FROM hyper_log WHERE k='query-end'");
+                        resultSet.next();
+                        queryEndCount = resultSet.getDouble(1);
+                    }
+                    Assertions.assertThat(queryEndCount).isEqualTo(1);
                 }
             }
         }
