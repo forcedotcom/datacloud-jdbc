@@ -48,6 +48,8 @@ public interface HyperTypeVisitor<T> {
 
     T visitArray(HyperType t);
 
+    T visitRow(HyperType t);
+
     T visitNull(HyperType t);
 
     T visitInterval(HyperType t);

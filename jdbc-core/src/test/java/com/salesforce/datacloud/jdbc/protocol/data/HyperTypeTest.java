@@ -7,6 +7,10 @@ package com.salesforce.datacloud.jdbc.protocol.data;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class HyperTypeTest {
@@ -61,6 +65,30 @@ class HyperTypeTest {
     @Test
     void arrayWithNullElementRejected() {
         assertThatThrownBy(() -> HyperType.array(null, true)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void rowCopiesFieldsAndRejectsNullList() {
+        List<HyperType.Field> fields = new ArrayList<>();
+        fields.add(new HyperType.Field("f1", HyperType.int32(false)));
+        fields.add(new HyperType.Field("f2", HyperType.varcharUnlimited(false)));
+        HyperType row = HyperType.row(fields, false);
+
+        fields.add(new HyperType.Field("f3", HyperType.bool(true)));
+        assertThat(row.getFields()).hasSize(2);
+        assertThat(row.getFields().get(0).getName()).isEqualTo("f1");
+        assertThatThrownBy(() -> row.getFields().add(new HyperType.Field("x", HyperType.int32(true))))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> HyperType.row(null, true)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(HyperType.row(Collections.emptyList(), true).toHyperTypeName())
+                .isEqualTo("row()");
+        assertThat(row.toHyperTypeName()).isEqualTo("row(f1 integer, f2 character varying)");
+        assertThat(row)
+                .isEqualTo(HyperType.row(
+                        Arrays.asList(
+                                new HyperType.Field("f1", HyperType.int32(false)),
+                                new HyperType.Field("f2", HyperType.varcharUnlimited(false))),
+                        false));
     }
 
     @Test
@@ -187,6 +215,11 @@ class HyperTypeTest {
             }
 
             @Override
+            public String visitRow(HyperType t) {
+                return "row";
+            }
+
+            @Override
             public String visitNull(HyperType t) {
                 return "null";
             }
@@ -212,6 +245,7 @@ class HyperTypeTest {
         assertThat(HyperType.decimal(10, 2, true).accept(visitor)).isEqualTo("decimal");
         assertThat(HyperType.varcharUnlimited(true).accept(visitor)).isEqualTo("varchar");
         assertThat(HyperType.array(HyperType.int32(true), true).accept(visitor)).isEqualTo("array");
+        assertThat(HyperType.row(Collections.emptyList(), true).accept(visitor)).isEqualTo("row");
         assertThat(HyperType.interval(true).accept(visitor)).isEqualTo("interval");
         assertThat(HyperType.json(true).accept(visitor)).isEqualTo("json");
         assertThat(HyperType.unknown("aclitem", true).accept(visitor)).isEqualTo("unknown");

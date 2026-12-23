@@ -11,11 +11,13 @@ import java.sql.Array;
 import java.sql.DatabaseMetaData;
 import java.sql.Date;
 import java.sql.JDBCType;
+import java.sql.Struct;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -88,6 +90,8 @@ public final class HyperTypes {
                 return JDBCType.TIMESTAMP_WITH_TIMEZONE;
             case ARRAY:
                 return JDBCType.ARRAY;
+            case ROW:
+                return JDBCType.STRUCT;
             case NULL:
                 return JDBCType.NULL;
             case INTERVAL:
@@ -155,6 +159,8 @@ public final class HyperTypes {
                 return HyperType.timestampTz(nullable);
             case Types.ARRAY:
                 return HyperType.array(HyperType.varcharUnlimited(nullable), nullable);
+            case Types.STRUCT:
+                return HyperType.row(Collections.emptyList(), nullable);
             case Types.NULL:
                 return HyperType.nullType();
         }
@@ -176,6 +182,9 @@ public final class HyperTypes {
                 return "INTERVAL";
             case JSON:
                 return "JSON";
+            case ROW:
+                // JDBCType.STRUCT.getName() is "STRUCT". Callers match the SQL type name.
+                return "ROW";
             case UNKNOWN:
                 return t.getUnknownTypeName();
             default:
@@ -224,6 +233,8 @@ public final class HyperTypes {
                 return Timestamp.class;
             case ARRAY:
                 return Array.class;
+            case ROW:
+                return Struct.class;
             case NULL:
                 return Object.class;
             case INTERVAL:
@@ -276,6 +287,8 @@ public final class HyperTypes {
                 return 35;
             case ARRAY:
                 return getPrecision(t.getElement());
+            case ROW:
+                return UNKNOWN_PRECISION;
             case NULL:
                 return UNKNOWN_PRECISION;
             case INTERVAL:
@@ -320,6 +333,7 @@ public final class HyperTypes {
                 return 6;
             case ARRAY:
                 return getScale(t.getElement());
+            case ROW:
             case NULL:
             case INTERVAL:
             case JSON:
@@ -351,6 +365,8 @@ public final class HyperTypes {
                 return 25;
             case ARRAY:
                 return getDisplaySize(t.getElement());
+            case ROW:
+                return UNKNOWN_PRECISION;
             default:
                 return getPrecision(t);
         }
@@ -370,6 +386,8 @@ public final class HyperTypes {
                 return true;
             case ARRAY:
                 return isSigned(t.getElement());
+            case ROW:
+                return false;
             default:
                 return false;
         }
@@ -385,6 +403,8 @@ public final class HyperTypes {
                 return true;
             case ARRAY:
                 return isCaseSensitive(t.getElement());
+            case ROW:
+                return false;
             default:
                 return false;
         }
@@ -463,6 +483,7 @@ public final class HyperTypes {
             case TIMESTAMP:
             case TIMESTAMP_TZ:
             case ARRAY:
+            case ROW:
             case NULL:
             case INTERVAL:
             case JSON:
@@ -498,6 +519,7 @@ public final class HyperTypes {
             case TIMESTAMP:
             case TIMESTAMP_TZ:
             case ARRAY:
+            case ROW:
             case NULL:
             case INTERVAL:
             case JSON:
@@ -537,6 +559,9 @@ public final class HyperTypes {
     private static List<Object> buildTypeInfoRow(HyperTypeKind kind) {
         if (kind == HyperTypeKind.ARRAY) {
             return buildArrayTypeInfoRow();
+        }
+        if (kind == HyperTypeKind.ROW) {
+            return buildRowTypeInfoRow();
         }
         HyperType prototype = prototypeFor(kind);
         String literalPrefix = isQuoted(kind) ? "'" : null;
@@ -603,6 +628,29 @@ public final class HyperTypes {
                 10); // NUM_PREC_RADIX
     }
 
+    /** Field-dependent metadata is not meaningful until a concrete row type is chosen. */
+    private static List<Object> buildRowTypeInfoRow() {
+        return Arrays.asList(
+                "ROW", // TYPE_NAME
+                Types.STRUCT, // DATA_TYPE
+                0, // PRECISION (field-dependent)
+                null, // LITERAL_PREFIX
+                null, // LITERAL_SUFFIX
+                null, // CREATE_PARAMS
+                (short) DatabaseMetaData.typeNullable, // NULLABLE
+                false, // CASE_SENSITIVE
+                (short) DatabaseMetaData.typeSearchable, // SEARCHABLE
+                true, // UNSIGNED_ATTRIBUTE
+                false, // FIXED_PREC_SCALE
+                false, // AUTO_INCREMENT
+                "row", // LOCAL_TYPE_NAME
+                (short) 0, // MINIMUM_SCALE
+                (short) 0, // MAXIMUM_SCALE
+                0, // SQL_DATA_TYPE
+                0, // SQL_DATETIME_SUB
+                10); // NUM_PREC_RADIX
+    }
+
     private static HyperType prototypeFor(HyperTypeKind kind) {
         switch (kind) {
             case BOOL:
@@ -646,6 +694,7 @@ public final class HyperTypes {
             case JSON:
                 return HyperType.json(true);
             case ARRAY:
+            case ROW:
             case NULL:
             case UNKNOWN:
                 // ARRAY requires an element kind, NULL is an internal sentinel, and UNKNOWN is a

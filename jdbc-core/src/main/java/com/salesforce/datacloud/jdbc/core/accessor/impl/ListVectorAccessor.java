@@ -5,6 +5,7 @@
 package com.salesforce.datacloud.jdbc.core.accessor.impl;
 
 import java.sql.SQLException;
+import java.time.ZoneId;
 import java.util.function.IntSupplier;
 import lombok.val;
 import org.apache.arrow.vector.FieldVector;
@@ -16,7 +17,11 @@ public class ListVectorAccessor extends BaseListVectorAccessor {
     private final ListVector vector;
 
     public ListVectorAccessor(ListVector vector, IntSupplier currentRowSupplier) {
-        super(currentRowSupplier);
+        this(vector, currentRowSupplier, ZoneId.systemDefault());
+    }
+
+    public ListVectorAccessor(ListVector vector, IntSupplier currentRowSupplier, ZoneId sessionZone) {
+        super(currentRowSupplier, sessionZone);
         this.vector = vector;
     }
 

@@ -201,6 +201,7 @@ How [Data 360 SQL data types](https://developer.salesforce.com/docs/data/data-cl
 | `TIMESTAMP [WITHOUT TIME ZONE]`                     | `TIMESTAMP`                 | `java.sql.Timestamp`   | See [Timestamp handling](#timestamp-handling) |
 | `TIMESTAMP WITH TIME ZONE` (`TIMESTAMPTZ`)          | `TIMESTAMP_WITH_TIMEZONE`   | `java.sql.Timestamp`   | See [Timestamp handling](#timestamp-handling) |
 | `ARRAY` of any of the above                         | `ARRAY`                     | `java.sql.Array`       | |
+| `ROW`                                               | `STRUCT`                    | `java.sql.Struct`      | `getColumnTypeName` is `ROW`. `getObject` returns `com.salesforce.datacloud.jdbc.core.accessor.impl.DataCloudStruct`. Field names are `getAttributeNames()`, in the same order as `Struct.getAttributes()`. `getString` is not supported. `DatabaseMetaData.getColumns` does not parse a row type and still reports `OTHER` for an unrecognized `format_type` string. |
 | `INTERVAL`                                          | n/a                         | n/a                    | Not supported in result sets: reading an `INTERVAL` column fails with `Unsupported Arrow type: Interval(MONTH_DAY_NANO)` |
 | `JSON`                                              | `VARCHAR`                   | `String`               | Data 360 returns JSON values as text |
 

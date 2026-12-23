@@ -4,6 +4,9 @@
  */
 package com.salesforce.datacloud.jdbc.protocol.data;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import lombok.Value;
 
 /**
@@ -48,106 +51,131 @@ public class HyperType {
      */
     String unknownTypeName;
 
+    /**
+     * Named fields for {@link HyperTypeKind#ROW}, in Arrow child order. {@code null} for every
+     * other kind. The list is unmodifiable.
+     */
+    List<Field> fields;
+
+    /** One named field of a {@link HyperTypeKind#ROW}. */
+    @Value
+    public static class Field {
+        String name;
+        HyperType type;
+    }
+
     // ----------------------------------------------------------------------
     // Factory methods
     // ----------------------------------------------------------------------
 
     public static HyperType bool(boolean nullable) {
-        return new HyperType(HyperTypeKind.BOOL, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.BOOL, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType int8(boolean nullable) {
-        return new HyperType(HyperTypeKind.INT8, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.INT8, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType int16(boolean nullable) {
-        return new HyperType(HyperTypeKind.INT16, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.INT16, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType int32(boolean nullable) {
-        return new HyperType(HyperTypeKind.INT32, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.INT32, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType int64(boolean nullable) {
-        return new HyperType(HyperTypeKind.INT64, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.INT64, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType oid(boolean nullable) {
-        return new HyperType(HyperTypeKind.OID, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.OID, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType float4(boolean nullable) {
-        return new HyperType(HyperTypeKind.FLOAT4, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.FLOAT4, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType float8(boolean nullable) {
-        return new HyperType(HyperTypeKind.FLOAT8, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.FLOAT8, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType decimal(int precision, int scale, boolean nullable) {
-        return new HyperType(HyperTypeKind.DECIMAL, precision, scale, null, nullable, null);
+        return new HyperType(HyperTypeKind.DECIMAL, precision, scale, null, nullable, null, null);
     }
 
     /** Fixed-length CHAR with a positive length. */
     public static HyperType fixedChar(int length, boolean nullable) {
-        return new HyperType(HyperTypeKind.CHAR, length, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.CHAR, length, 0, null, nullable, null, null);
     }
 
     /** Bounded {@code VARCHAR(length)}. */
     public static HyperType varchar(int length, boolean nullable) {
-        return new HyperType(HyperTypeKind.VARCHAR, length, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.VARCHAR, length, 0, null, nullable, null, null);
     }
 
     /** Unbounded {@code VARCHAR} / {@code TEXT}. */
     public static HyperType varcharUnlimited(boolean nullable) {
-        return new HyperType(HyperTypeKind.VARCHAR, UNLIMITED_LENGTH, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.VARCHAR, UNLIMITED_LENGTH, 0, null, nullable, null, null);
     }
 
     public static HyperType binary(int length, boolean nullable) {
-        return new HyperType(HyperTypeKind.BINARY, length, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.BINARY, length, 0, null, nullable, null, null);
     }
 
     public static HyperType varbinary(boolean nullable) {
-        return new HyperType(HyperTypeKind.VARBINARY, UNLIMITED_LENGTH, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.VARBINARY, UNLIMITED_LENGTH, 0, null, nullable, null, null);
     }
 
     public static HyperType date(boolean nullable) {
-        return new HyperType(HyperTypeKind.DATE, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.DATE, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType time(boolean nullable) {
-        return new HyperType(HyperTypeKind.TIME, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.TIME, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType timeTz(boolean nullable) {
-        return new HyperType(HyperTypeKind.TIME_TZ, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.TIME_TZ, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType timestamp(boolean nullable) {
-        return new HyperType(HyperTypeKind.TIMESTAMP, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.TIMESTAMP, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType timestampTz(boolean nullable) {
-        return new HyperType(HyperTypeKind.TIMESTAMP_TZ, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.TIMESTAMP_TZ, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType array(HyperType element, boolean nullable) {
         if (element == null) {
             throw new IllegalArgumentException("ARRAY element type cannot be null");
         }
-        return new HyperType(HyperTypeKind.ARRAY, 0, 0, element, nullable, null);
+        return new HyperType(HyperTypeKind.ARRAY, 0, 0, element, nullable, null, null);
+    }
+
+    /**
+     * Hyper {@code ROW}. {@code fields} is copied; later mutation of the caller's list does not
+     * change this type. An empty list is a zero-field row.
+     */
+    public static HyperType row(List<Field> fields, boolean nullable) {
+        if (fields == null) {
+            throw new IllegalArgumentException("ROW fields cannot be null");
+        }
+        List<Field> copy = Collections.unmodifiableList(new ArrayList<>(fields));
+        return new HyperType(HyperTypeKind.ROW, 0, 0, null, nullable, null, copy);
     }
 
     public static HyperType nullType() {
-        return new HyperType(HyperTypeKind.NULL, 0, 0, null, true, null);
+        return new HyperType(HyperTypeKind.NULL, 0, 0, null, true, null, null);
     }
 
     public static HyperType interval(boolean nullable) {
-        return new HyperType(HyperTypeKind.INTERVAL, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.INTERVAL, 0, 0, null, nullable, null, null);
     }
 
     public static HyperType json(boolean nullable) {
-        return new HyperType(HyperTypeKind.JSON, 0, 0, null, nullable, null);
+        return new HyperType(HyperTypeKind.JSON, 0, 0, null, nullable, null, null);
     }
 
     /**
@@ -158,7 +186,7 @@ public class HyperType {
         if (rawTypeName == null || rawTypeName.isEmpty()) {
             throw new IllegalArgumentException("unknown type name cannot be null or empty");
         }
-        return new HyperType(HyperTypeKind.UNKNOWN, 0, 0, null, nullable, rawTypeName);
+        return new HyperType(HyperTypeKind.UNKNOWN, 0, 0, null, nullable, rawTypeName, null);
     }
 
     // ----------------------------------------------------------------------
@@ -206,6 +234,8 @@ public class HyperType {
                 return visitor.visitTimestampTz(this);
             case ARRAY:
                 return visitor.visitArray(this);
+            case ROW:
+                return visitor.visitRow(this);
             case NULL:
                 return visitor.visitNull(this);
             case INTERVAL:
@@ -269,6 +299,19 @@ public class HyperType {
                 return "timestamp with time zone";
             case ARRAY:
                 return "array(" + element.toHyperTypeName() + ")";
+            case ROW:
+                StringBuilder rowName = new StringBuilder("row(");
+                for (int i = 0; i < fields.size(); i++) {
+                    if (i > 0) {
+                        rowName.append(", ");
+                    }
+                    Field field = fields.get(i);
+                    rowName.append(field.getName())
+                            .append(' ')
+                            .append(field.getType().toHyperTypeName());
+                }
+                rowName.append(')');
+                return rowName.toString();
             case NULL:
                 return "null";
             case INTERVAL:

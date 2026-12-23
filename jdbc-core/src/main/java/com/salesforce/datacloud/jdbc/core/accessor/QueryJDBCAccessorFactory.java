@@ -13,6 +13,7 @@ import com.salesforce.datacloud.jdbc.core.accessor.impl.DoubleVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.FloatVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.LargeListVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.ListVectorAccessor;
+import com.salesforce.datacloud.jdbc.core.accessor.impl.StructVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.TimeStampTZVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.TimeStampVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.TimeVectorAccessor;
@@ -51,6 +52,7 @@ import org.apache.arrow.vector.VarBinaryVector;
 import org.apache.arrow.vector.VarCharVector;
 import org.apache.arrow.vector.complex.LargeListVector;
 import org.apache.arrow.vector.complex.ListVector;
+import org.apache.arrow.vector.complex.StructVector;
 import org.apache.arrow.vector.types.Types;
 
 public class QueryJDBCAccessorFactory {
@@ -126,9 +128,11 @@ public class QueryJDBCAccessorFactory {
         } else if (arrowType.equals(Types.MinorType.TIMESTAMPNANO)) {
             return new TimeStampVectorAccessor((TimeStampNanoVector) vector, getCurrentRow);
         } else if (arrowType.equals(Types.MinorType.LIST)) {
-            return new ListVectorAccessor((ListVector) vector, getCurrentRow);
+            return new ListVectorAccessor((ListVector) vector, getCurrentRow, sessionZone);
         } else if (arrowType.equals(Types.MinorType.LARGELIST)) {
-            return new LargeListVectorAccessor((LargeListVector) vector, getCurrentRow);
+            return new LargeListVectorAccessor((LargeListVector) vector, getCurrentRow, sessionZone);
+        } else if (arrowType.equals(Types.MinorType.STRUCT)) {
+            return new StructVectorAccessor((StructVector) vector, getCurrentRow, sessionZone);
         }
 
         throw new UnsupportedOperationException(

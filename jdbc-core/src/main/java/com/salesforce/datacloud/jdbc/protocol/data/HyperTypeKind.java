@@ -52,6 +52,11 @@ public enum HyperTypeKind {
     TIMESTAMP_TZ,
     /** Array of another {@link HyperType}. */
     ARRAY,
+    /**
+     * Hyper {@code ROW} / Arrow struct. Field names and types live on {@link HyperType#getFields()}.
+     * Surfaced over JDBC as {@link java.sql.Types#STRUCT}.
+     */
+    ROW,
     /** The untyped {@code NULL} column; mostly seen in {@code SELECT NULL}. */
     NULL,
     /** Hyper's {@code interval} type (period of time). */

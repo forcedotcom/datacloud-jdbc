@@ -17,19 +17,23 @@ import com.salesforce.datacloud.jdbc.core.accessor.impl.DecimalVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.DoubleVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.LargeListVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.ListVectorAccessor;
+import com.salesforce.datacloud.jdbc.core.accessor.impl.StructVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.TimeStampTZVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.TimeStampVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.TimeVectorAccessor;
 import com.salesforce.datacloud.jdbc.core.accessor.impl.VarCharVectorAccessor;
 import com.salesforce.datacloud.jdbc.util.RootAllocatorTestExtension;
 import java.nio.charset.StandardCharsets;
+import java.sql.Struct;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntSupplier;
 import lombok.SneakyThrows;
 import org.apache.arrow.vector.LargeVarCharVector;
 import org.apache.arrow.vector.NullVector;
 import org.apache.arrow.vector.ValueVector;
 import org.apache.arrow.vector.VarCharVector;
+import org.apache.arrow.vector.complex.StructVector;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -342,6 +346,21 @@ public class QueryJDBCAccessorFactoryTest {
             QueryJDBCAccessor accessor = QueryJDBCAccessorFactory.createAccessor(valueVector, GET_CURRENT_ROW);
 
             assertThat(accessor).isInstanceOf(LargeListVectorAccessor.class);
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void testCreateAccessorCorrectlyDetectsStructVector() {
+        try (StructVector valueVector = StructVector.empty("r", rootAllocatorTestExtension.getRootAllocator())) {
+            valueVector.allocateNew();
+            valueVector.setValueCount(1);
+            QueryJDBCAccessor accessor = QueryJDBCAccessorFactory.createAccessor(valueVector, GET_CURRENT_ROW);
+
+            assertThat(accessor).isInstanceOf(StructVectorAccessor.class);
+            assertThat(accessor.getObjectClass()).isEqualTo(Struct.class);
+            // A null type map takes the same path as getObject. This row is not defined.
+            assertThat(accessor.getObject((Map<String, Class<?>>) null)).isNull();
         }
     }
 }
